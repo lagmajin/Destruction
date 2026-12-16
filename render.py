@@ -1,9 +1,10 @@
 """Headless movie export for the 2D fracture lab."""
 
 import argparse
+import math
 import subprocess
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from domino import Domino
 from fracture import MATERIALS
@@ -15,6 +16,11 @@ PALETTE = {
     "wood": ((186, 112, 53), "#ffcf8c"),
     "concrete": ((141, 151, 166), "#e3e7f1"),
 }
+INK = ImageColor.getrgb("#0a1220")
+
+
+def mix(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
 def font(size):
@@ -47,6 +53,7 @@ class Scene:
             else self.ball.resize((98 * ss, 98 * ss), Image.Resampling.LANCZOS)
         )
         self.color, self.edge = PALETTE[sim.material]
+        self.edge_rgb = ImageColor.getrgb(self.edge)
         self.base = Image.new("RGB", (1280 * ss, 720 * ss), "#0a1220")
         d = ImageDraw.Draw(self.base)
         for y in range(2, 642, 40):
@@ -81,7 +88,26 @@ class Scene:
             ]
             shade = (i * 17) % 53 - 25
             color = tuple(c + shade for c in self.color)
+            generation = 0
+            if sim.secondary:
+                piece = sim.secondary.live.get(shape)
+                generation = piece.generation if piece else 0
+            if generation > 1:
+                color = mix(color, INK, 0.18)
             age = sim.tick - born
+            velocity = shape.body.velocity
+            if velocity.length > 60:
+                # Short tapered afterimage behind fast shards, fading to ink.
+                head = shape.body.position
+                tail = head - velocity * 0.03
+                for t, width in ((0.0, 3), (0.4, 2), (0.75, 1)):
+                    a = tail + (head - tail) * t
+                    b = tail + (head - tail) * (t + 0.3)
+                    d.line(
+                        (a.x * s, a.y * s, b.x * s, b.y * s),
+                        mix(INK, color, 0.25 + 0.3 * t),
+                        width * s,
+                    )
             if s == 1:
                 d.polygon(pts, color, "#071422")
             else:
@@ -107,10 +133,66 @@ class Scene:
                 continue
             fraction = min(1, (sim.tick - start) / (end - start))
             tip = tuple(u + (v - u) * fraction for u, v in zip(a, b))
-            d.line(
-                ((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s)), "#08182c", 3 * s
+            line = ((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s))
+            # Soft halo, dark core, bright opening, then the advancing tip.
+            d.line(line, mix(INK, self.edge_rgb, 0.3), 5 * s)
+            d.line(line, "#08182c", 3 * s)
+            d.line(line, self.edge, s)
+            if fraction < 1:
+                d.ellipse(
+                    (
+                        tip[0] * s - 2 * s,
+                        tip[1] * s - 2 * s,
+                        tip[0] * s + 2 * s,
+                        tip[1] * s + 2 * s,
+                    ),
+                    fill="#eaffff",
+                )
+        flashes = [(h["tick"], sim.origin[0], 306, "#ffd18a") for h in sim.hits]
+        flashes += [(r["tick"], r["x"], r["y"], "#ffb46b") for r in sim.returns]
+        if sim.secondary:
+            flashes += [
+                (
+                    split["tick"],
+                    split["point"][0],
+                    split["point"][1],
+                    "#ffad66" if split["kind"] == "pair" else "#c4ff85",
+                )
+                for split in sim.secondary.splits
+            ]
+        for t, x, y, color in flashes:
+            age = sim.tick - t
+            if not 0 <= age < 28:
+                continue
+            k = age / 28
+            radius = (8 + age * 4.2) * s
+            d.ellipse(
+                (x * s - radius, y * s - radius, x * s + radius, y * s + radius),
+                outline=mix(INK, ImageColor.getrgb(color), 1 - k),
+                width=max(1, round((2.2 - k * 1.5) * s)),
             )
-            d.line(((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s)), self.edge, s)
+            if age < 6:
+                core = 3.5 * s
+                d.ellipse(
+                    (x * s - core, y * s - core, x * s + core, y * s + core),
+                    fill=mix(INK, (255, 244, 216), 1 - age / 6),
+                )
+            if age < 9:
+                burst = mix(INK, ImageColor.getrgb(color), (1 - age / 9) * 0.55)
+                for r in range(6):
+                    angle = r * math.pi / 3 + 0.3
+                    inner = 6 + age * 2.2
+                    outer = inner + 7 + age * 1.6
+                    d.line(
+                        (
+                            x * s + math.cos(angle) * inner * s,
+                            y * s + math.sin(angle) * inner * s,
+                            x * s + math.cos(angle) * outer * s,
+                            y * s + math.sin(angle) * outer * s,
+                        ),
+                        burst,
+                        s,
+                    )
         if isinstance(sim, Domino):
             w, h = sim.size
             corners = [
