@@ -344,12 +344,14 @@ function geometry(run){
   if(geometryCache.has(run))return geometryCache.get(run);
   const roots=run.polys.map((poly,i)=>{
     const material=run.levels.findLast(l=>l.start<=i).material;
-    return {...pathFor(poly,...run.centers[i]),style:materials[material],material,slot:-1};
+    const [cx,cy]=run.centers[i];
+    return {...pathFor(poly,cx,cy),style:materials[material],material,slot:-1,
+      local:poly.map(([x,y])=>[x-cx,y-cy])};
   });
   run.events.forEach(([,i],j)=>roots[i].slot=j);
   const chips=(run.children||[]).map(c=>({
     ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0,
-    material:roots[c.root].material,
+    material:roots[c.root].material,local:c.poly,
     generation:run.splits?.find(s=>s.children.includes(c.id))?.generation||1
   }));
   const ends=new Map(),exitPose=new Map(),causes={pair:[],floor:[]};
@@ -390,6 +392,19 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
   if(active){
     ctx.strokeStyle=glow>.35?lift(edge,.3*glow):edge;
     ctx.lineWidth=(fine?1.0:1.5)+glow*.6;ctx.stroke(shape.rim);
+    if(shape.material==='wood' && shape.local){
+      // One grain line between the farthest vertices, as in the Pillow renderer.
+      let best=null,bestD=-1;
+      const vs=shape.local;
+      for(let a=0;a<vs.length;a++)for(let b=a+1;b<vs.length;b++){
+        const dd=(vs[a][0]-vs[b][0])**2+(vs[a][1]-vs[b][1])**2;
+        if(dd>bestD){bestD=dd;best=[vs[a],vs[b]]}
+      }
+      if(best){
+        ctx.strokeStyle='#92502c';ctx.lineWidth=.8;
+        ctx.beginPath();ctx.moveTo(...best[0]);ctx.lineTo(...best[1]);ctx.stroke();
+      }
+    }
   }
   ctx.restore();
 }
