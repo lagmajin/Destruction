@@ -1,8 +1,10 @@
 import math
 import unittest
 
+import pymunk as pm
+
 from fracture import MATERIALS
-from impact import HZ, Impact
+from impact import EJECT_MAX, HZ, Impact
 
 
 def run(sim, ticks=400):
@@ -82,6 +84,28 @@ class FractureTests(unittest.TestCase):
         stopped = Front(panel, root, 2.0)
         stopped.advance(10**6, blocked={blocked})
         self.assertNotIn(blocked, stopped.reached)
+
+    def test_wave_ejection(self):
+        sim = Impact()
+        shape = sim.parts[0]
+        body = shape.body
+        body.body_type = pm.Body.DYNAMIC
+        shape.density = sim.spec.density
+        sim.wave_origin = body.position + pm.Vec2d(-30, 0)
+        sim.arrival[0] = 1.0
+        sim._eject(0, shape)
+        self.assertGreater(body.velocity.x, 0)
+        self.assertAlmostEqual(body.velocity.y, 0, places=6)
+        self.assertAlmostEqual(body.velocity.length, 55.0, places=6)
+        # The kick is capped for strong arrivals.
+        capped = Impact()
+        shape = capped.parts[0]
+        shape.body.body_type = pm.Body.DYNAMIC
+        shape.density = capped.spec.density
+        capped.wave_origin = shape.body.position + pm.Vec2d(0, -30)
+        capped.arrival[0] = 100.0
+        capped._eject(0, shape)
+        self.assertAlmostEqual(shape.body.velocity.y, EJECT_MAX, places=6)
 
     def test_damage_accumulates(self):
         sim = Impact()

@@ -11,6 +11,10 @@ from secondary import FLOOR, Secondary
 __all__ = ["HZ", "Impact", "cells"]
 
 HZ = 480
+# A separated cell leaves away from the contact point with a velocity set by
+# the wave amplitude that reached it.
+EJECT_SPEED = 55.0  # px/s per unit amplitude
+EJECT_MAX = 160.0  # px/s
 
 
 class Impact:
@@ -47,6 +51,8 @@ class Impact:
         self.events = []
         self.cracks = []
         self.detached = set()
+        self.arrival = {}
+        self.wave_origin = pm.Vec2d(x, 306)
         self.schedule = {}
         self.rupture = {}
         self.space = s = pm.Space()
@@ -102,11 +108,10 @@ class Impact:
             {"tick": self.tick, "energy": energy, "damage": self.damage, "ratio": ratio}
         )
         old = {c[2:4] for c in self.cracks}
+        self.wave_origin = pm.Vec2d(self.ball.position.x, 306)
         # Solve the wave once and share it between the display and separation.
         parents = {}
-        field = self.panel.wave(
-            pm.Vec2d(self.ball.position.x, 306), ratio, parents=parents
-        )
+        field = self.panel.wave(self.wave_origin, ratio, parents=parents)
         for crack in self.panel.cracks(
             self.ball.position.x, ratio, self.tick, HZ, field=field, parents=parents
         ):
@@ -138,6 +143,7 @@ class Impact:
                 self.schedule.setdefault(self.tick + delay, []).append(i)
             # Only arrivals near the local strength leave lasting damage.
             self.rupture[i] = held + max(0.0, amp - .9)
+            self.arrival[i] = max(self.arrival.get(i, 0.0), amp)
 
     def _check_return(self):
         """Rearm only after the ball has cleared all still-bonded cells."""
@@ -198,6 +204,7 @@ class Impact:
         self.broken = True
         # The rebound drives the same stress wave as the first hit, so it
         # completes cells that earlier arrivals left partially damaged.
+        self.wave_origin = point
         self._deposit(self.panel.wave(point, total, root=i, exclude=self.detached), 0)
 
     def _release(self, indices, cause):
@@ -208,9 +215,21 @@ class Impact:
             shape = self.parts[i]
             shape.body.body_type = pm.Body.DYNAMIC
             shape.density = self.spec.density
+            if cause == "wave":
+                self._eject(i, shape)
             if self.secondary:
                 self.secondary.register(shape, i, self.material)
             self.events.append((self.tick, i, cause))
+
+    def _eject(self, i, shape):
+        """Kick a cell away from the contact with the wave's amplitude."""
+        amp = self.arrival.get(i, 0.0)
+        if amp <= 0:
+            return
+        body = shape.body
+        out = body.position - self.wave_origin
+        out = pm.Vec2d(0, 1) if out.length < 1e-6 else out.normalized()
+        body.velocity += out * min(EJECT_MAX, EJECT_SPEED * amp)
 
     @property
     def duration(self):
