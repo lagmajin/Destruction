@@ -128,20 +128,27 @@ class FractureTests(unittest.TestCase):
         self.assertEqual(run(Impact(seed=10)).events, run(Impact(seed=10)).events)
 
     def test_shared_material_palette(self):
+        import json
+
         from PIL import ImageColor
 
         from lab import page
-        from palette import MATERIALS
-        from render import MATERIAL_EDGE, PALETTE
+        from palette import DUST, MATERIALS, SPARK_ACCENTS, SPARK_BASES
+        from render import MATERIAL_EDGE, MATERIAL_SPARK, PALETTE
+        from render import SPARK_ACCENTS as RENDER_ACCENTS
 
         for name, (_, fill, edge) in MATERIALS.items():
             self.assertEqual(PALETTE[name][0], ImageColor.getrgb(fill))
             self.assertEqual(PALETTE[name][1], edge)
             self.assertEqual(MATERIAL_EDGE[name], edge)
-        # The served page carries the same table for the browser.
+        self.assertIs(MATERIAL_SPARK, SPARK_BASES)
+        self.assertEqual(RENDER_ACCENTS, SPARK_ACCENTS)
+        # The served page carries the same tables for the browser.
         html = page([])
         for name, (label, fill, edge) in MATERIALS.items():
             self.assertIn(f'"{name}":["{label}","{fill}","{edge}"]', html)
+        for table in (DUST, SPARK_BASES, SPARK_ACCENTS):
+            self.assertIn(json.dumps(table, separators=(",", ":")), html)
 
     def test_material_response(self):
         counts = [len(run(Impact(material=m)).detached) for m in MATERIALS]

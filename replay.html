@@ -828,13 +828,9 @@ for(const b of document.querySelectorAll('[data-m]')) b.onclick=()=>{material=b.
 $('stack').onchange=update;
 for(const i of document.querySelectorAll('aside input')) i.oninput=update;
 // Dust uses only recorded events and transforms. Seeking never advances a random state.
-const dustTypes={
-  concrete:{rgb:[208,198,182],clouds:3,grains:6,life:2.4},
-  wood:{rgb:[236,169,94],clouds:1,grains:5,life:1.45},
-  glass:{rgb:[167,232,255],clouds:0,grains:2,life:.86}
-};
+const dustTypes={"concrete":{"rgb":[208,198,182],"clouds":3,"grains":6,"life":2.4},"wood":{"rgb":[236,169,94],"clouds":1,"grains":5,"life":1.45},"glass":{"rgb":[167,232,255],"clouds":0,"grains":2,"life":0.86}};
 // Sparks keep the material base colour and borrow an accent from the palette.
-const sparkBases={glass:[167,232,255],wood:[236,169,94],concrete:[208,198,182]};
+const sparkBases={"glass":[167,232,255],"wood":[236,169,94],"concrete":[208,198,182]};
 const sparkAccents=[[255,224,150],[255,150,190],[150,230,255],[205,165,255]];
 for(const [material,base] of Object.entries(sparkBases)){
   sparkAccents.forEach((accent,k)=>{

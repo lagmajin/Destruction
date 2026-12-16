@@ -12,24 +12,14 @@ from fracture import MATERIALS
 from impact import HZ, Impact
 from secondary import visible_fragments
 
-from palette import MATERIALS
+from palette import MATERIALS, SPARK_ACCENTS, SPARK_BASES
 
 PALETTE = {
     name: (ImageColor.getrgb(fill), edge)
     for name, (_, fill, edge) in MATERIALS.items()
 }
 INK = ImageColor.getrgb("#0a1220")
-SPARK_ACCENTS = (
-    (255, 224, 150),
-    (255, 150, 190),
-    (150, 230, 255),
-    (205, 165, 255),
-)
-MATERIAL_SPARK = {
-    "glass": (167, 232, 255),
-    "wood": (236, 169, 94),
-    "concrete": (208, 198, 182),
-}
+MATERIAL_SPARK = SPARK_BASES
 # Ring colours share the same edge values as the fragment rims.
 MATERIAL_EDGE = {name: edge for name, (_, _, edge) in MATERIALS.items()}
 
