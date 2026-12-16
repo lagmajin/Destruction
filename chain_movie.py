@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
-from render import PALETTE, font, hsl, mix, sphere
+from render import PALETTE, Scene, font, hsl, mix, sphere
 from secondary import visible_fragments
 
 INK = "#0a121e"
@@ -63,6 +63,13 @@ def draw(sim):
             age = sim.tick - layer.events[0][0]
             if age < 70:
                 d.line((128, 298 + offset, 128, 382 + offset), ACCENT, 6)
+    # Separation dust for every storey, tinted by that storey's material.
+    for level, layer in enumerate([sim, *sim.lower]):
+        for t, i, _ in layer.events:
+            age = sim.tick - t
+            if 0 <= age < 22:
+                Scene._puff(d, layer.parts[i].body.position, layer.material, age,
+                            i * 7 + level * 131, 1)
     for t, i, shape, material in visible_fragments(sim):
         color, edge = PALETTE[material]
         pts = [tuple(shape.body.local_to_world(v)) for v in shape.get_vertices()]
