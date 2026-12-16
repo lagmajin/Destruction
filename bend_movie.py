@@ -72,6 +72,19 @@ def draw(sim, color):
             d.ellipse((x - 6, y - 6, x + 6, y + 6), "#fa7944")
     if sim.tick <= sim.unload:
         x, y = sim.ball.position
+        # Faint afterimages behind the falling ball, as in the main renderer.
+        for k in (3, 2, 1):
+            ghost = sim.ball.position - sim.ball.velocity * (0.012 * k)
+            radius = 48 - k * 7
+            d.ellipse(
+                (
+                    ghost.x - radius,
+                    ghost.y - radius,
+                    ghost.x + radius,
+                    ghost.y + radius,
+                ),
+                fill=mix(ImageColor.getrgb(INK), (255, 128, 67), 0.22 / k),
+            )
         img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
         sim.surface.paint(d, sim, x, y)
     if sim.contact is not None:
