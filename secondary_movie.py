@@ -71,6 +71,11 @@ def burst(d, x, y, age, floor):
 def shard(d, pts, born, age, material="glass", flash=1):
     color = "#27abc7" if born % 2 == 0 else "#40c7d6"
     d.polygon([(x + 2, y + 7) for x, y in pts], "#116179", BG, 2)
+    # Offset highlight leaves a lit bevel on the upper-left edge.
+    d.polygon(
+        [(x - 1.2, y - 1.2) for x, y in pts],
+        mix(ImageColor.getrgb(color), (255, 255, 255), 0.3),
+    )
     d.polygon(pts, color, BG, 2)
     middle = tuple(sum(v) / len(pts) for v in zip(*pts))
     d.polygon([pts[0], pts[1], middle], "#64daeb")

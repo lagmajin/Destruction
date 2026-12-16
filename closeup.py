@@ -92,6 +92,11 @@ def frame(sim, time, chapter, text, zoom, rate):
         flash = max(0.0, 1 - age / 12) * strength
         if flash:
             fill = mix(fill, (255, 255, 255), 0.45 * flash)
+        # Offset highlight leaves a lit bevel on the upper-left edge.
+        d.polygon(
+            [(x - 1.2 * scale, y - 1.2 * scale) for x, y in pts],
+            mix(fill, (255, 255, 255), 0.3),
+        )
         d.polygon(pts, fill, INK, max(1, int(scale * 0.65)))
         # Material rim, matching the other renderers.
         if material == "wood":

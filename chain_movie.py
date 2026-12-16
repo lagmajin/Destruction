@@ -94,6 +94,10 @@ def draw(sim, snapshot=None):
         pts = [tuple(shape.body.local_to_world(v)) for v in shape.get_vertices()]
         shade = i * 19 % 48 - 24
         fill = tuple(c + shade for c in color)
+        # Offset highlight leaves a lit bevel on the upper-left edge.
+        d.polygon(
+            [(x - 1.2, y - 1.2) for x, y in pts], mix(fill, (255, 255, 255), 0.3)
+        )
         d.polygon(pts, fill)
         # Material rims, matching lab.html and render.py.
         if material == "wood":
