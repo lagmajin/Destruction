@@ -2,6 +2,12 @@
 
 The browser UI, the Pillow renderers and the movie scripts all read this one
 table, so a material looks the same everywhere.
+
+What belongs here: anything tied to a material, the ball, the domino tiles,
+dust, sparks, rims or the 3D studio. Scene chrome stays local to each
+renderer: backgrounds (INK/BG), grid dots, walls and supports, text and
+labels, impact-flash and hinge-marker accents. Those are deliberate art
+choices per scene, not material identity.
 """
 
 MATERIALS = {

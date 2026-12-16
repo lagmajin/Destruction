@@ -7,7 +7,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from palette import BALL
+from palette import BALL as BALL_STYLE, MATERIALS
 from render import ball_rim, font, hsl, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
@@ -28,8 +28,8 @@ SMALL = jp(23)
 MONO = font(23)
 INK = "#0a121e"
 BALL = sphere()
-CYAN = "#7fe6fc"
-LIME = "#c0f980"
+CYAN = MATERIALS["elastic"][2]
+LIME = MATERIALS["plastic"][2]
 
 
 def draw(sim, color):
@@ -97,7 +97,7 @@ def draw(sim, color):
                     ghost.x + radius,
                     ghost.y + radius,
                 ),
-                fill=mix(ImageColor.getrgb(INK), BALL["ghost"], 0.22 / k),
+                fill=mix(ImageColor.getrgb(INK), BALL_STYLE["ghost"], 0.22 / k),
             )
         img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
         ball_rim(d, round(x), round(y), 44, 3)

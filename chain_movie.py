@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
-from palette import BALL, RIMS
+from palette import BALL as BALL_STYLE, RIMS
 from playback import flatten_fields
 from render import (
     PALETTE,
@@ -147,7 +147,7 @@ def draw(sim, snapshot=None):
         radius = 48 - k * 7
         d.ellipse(
             (ghost.x - radius, ghost.y - radius, ghost.x + radius, ghost.y + radius),
-            fill=mix(INK_RGB, BALL["ghost"], 0.22 / k),
+            fill=mix(INK_RGB, BALL_STYLE["ghost"], 0.22 / k),
         )
     img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
     ball_rim(d, round(x), round(y), 44, 3)

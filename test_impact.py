@@ -166,6 +166,13 @@ class FractureTests(unittest.TestCase):
             self.assertNotIn("(255, 128, 67)", Path(name).read_text())
         self.assertNotIn("#ffe9c2", Path("lab.html").read_text())
 
+    def test_bend_movie_beam_colours(self):
+        from bend_movie import CYAN, LIME
+        from palette import MATERIALS
+
+        self.assertEqual(CYAN, MATERIALS["elastic"][2])
+        self.assertEqual(LIME, MATERIALS["plastic"][2])
+
     def test_studio_props(self):
         from pathlib import Path
 
