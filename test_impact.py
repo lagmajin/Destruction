@@ -238,6 +238,18 @@ class FractureTests(unittest.TestCase):
 
 
 class BeamTests(unittest.TestCase):
+    def test_hinge_rupture(self):
+        from bending import Beam
+
+        heavy = Beam(mass=36, yield_angle=0.045)
+        light = Beam(mass=8, yield_angle=0.045)
+        for _ in range(4 * HZ):
+            heavy.step()
+            light.step()
+        self.assertGreaterEqual(sum(j is None for j in heavy.joints), 1)
+        self.assertGreater(max(heavy.plastic), heavy.rupture_angle)
+        self.assertFalse(any(j is None for j in light.joints))
+
     def test_residual_deflection(self):
         from lab import settings, simulate
 
