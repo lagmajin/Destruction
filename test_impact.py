@@ -307,6 +307,14 @@ class BallSurfaceTests(unittest.TestCase):
             for line in hit["lines"]:
                 self.assertTrue(all(x * x + y * y < 48**2 for x, y in line))
 
+    def test_crack_branches(self):
+        sim = run(Impact(mass=36), 600)
+        self.assertTrue(sim.surface.cracks)
+        self.assertTrue(any(len(hit["lines"]) >= 4 for hit in sim.surface.cracks))
+        for hit in sim.surface.cracks:
+            for line in hit["lines"]:
+                self.assertTrue(all(x * x + y * y < 48**2 for x, y in line))
+
     def test_ball_track(self):
         from lab import settings, simulate
 

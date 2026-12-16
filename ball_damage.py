@@ -61,6 +61,9 @@ class BallDamage:
                 lines.append(
                     path(main[j], direction * complex(0.38, side), 4, length / 10)
                 )
+        if len(main) >= 6:
+            # Long main cracks fork again from their middle.
+            lines.append(path(main[3], direction * complex(-0.25, 0.6), 3, length / 12))
         self.cracks.append(
             {
                 "tick": tick,
