@@ -99,10 +99,14 @@ class Scene:
             if sim.secondary:
                 piece = sim.secondary.live.get(shape)
                 generation = piece.generation if piece else 0
-            if generation > 1:
-                color = mix(color, INK, 0.18)
             age = sim.tick - born
             velocity = shape.body.velocity
+            # Later generations and fast shards catch the light.
+            heat = min(1.0, velocity.length / 900)
+            lift = 0.18 * heat + (
+                0.10 if generation > 1 else 0.05 if generation else 0
+            )
+            color = mix(color, (235, 245, 255), lift)
             if velocity.length > 60:
                 # Short tapered afterimage behind fast shards, fading to ink.
                 head = shape.body.position
@@ -122,7 +126,11 @@ class Scene:
                 # line is equivalent here and much faster when supersampled.
                 d.polygon(pts, color)
                 d.line(pts + [pts[0]], "#071422", s)
-            d.line(pts[:2], self.edge, 2 * s)
+            d.line(
+                pts[:2],
+                mix(self.edge_rgb, (255, 255, 255), 0.25 * heat),
+                max(1, round((2 - 0.6 * heat) * s)),
+            )
             if age < 10:
                 d.line(pts + [pts[0]], "#fff9e7", 2 * s)
             if sim.material == "wood":

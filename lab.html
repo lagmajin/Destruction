@@ -354,16 +354,25 @@ function geometry(run){
   geometryCache.set(run,cache);
   return cache;
 }
-function paintPiece(shape,x,y,a,age,active){
+function lift(hex,t){
+  const n=parseInt(hex.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;
+  const m=v=>Math.round(v+(255-v)*t);
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+function paintPiece(shape,x,y,a,age,active,speed=0){
   const [,fill,edge]=shape.style;
+  const generation=shape.generation||0;
+  // Later generations are smaller shards and fast ones catch the light:
+  // the fill lifts with both, the rim brightens with speed.
+  const fine=generation>1,heat=Math.min(1,speed/1.5);
+  const tone=lift(fill,(generation>1?.10:generation?.04:0)+.18*heat);
   ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
-  // Later generations are smaller shards: slightly translucent, thinner rim.
-  const fine=(shape.generation||0)>1;
-  ctx.fillStyle=fill;ctx.globalAlpha=fine?.86:1;ctx.fill(shape.face);ctx.globalAlpha=1;
-  ctx.strokeStyle=active?(age<7?'#f2feff':'#10202a'):fill;
+  ctx.fillStyle=tone;ctx.globalAlpha=fine?.86:1;ctx.fill(shape.face);ctx.globalAlpha=1;
+  ctx.strokeStyle=active?(age<7?'#f2feff':'#10202a'):tone;
   ctx.lineWidth=(active?1.15:1.7)*(fine?.8:1);ctx.stroke(shape.face);
   if(active){
-    ctx.strokeStyle=edge;ctx.lineWidth=fine?1.0:1.5;ctx.stroke(shape.rim);
+    ctx.strokeStyle=heat>.35?lift(edge,.3*heat):edge;
+    ctx.lineWidth=(fine?1.0:1.5)+heat*.6;ctx.stroke(shape.rim);
   }
   ctx.restore();
 }
@@ -400,7 +409,7 @@ function paintPieces(run,frame,count){
       vx=(next[k]-frame[k])/(next[0]-frame[0]);vy=(next[k+1]-frame[k+1])/(next[0]-frame[0]);
     }
     paintTrail(x,y,vx,vy,root.style[1]);
-    paintPiece(root,x,y,a,tick-run.events[j][0],true);
+    paintPiece(root,x,y,a,tick-run.events[j][0],true,Math.hypot(vx,vy));
   }
   for(const chip of chips){
     const {birth,id,poses}=chip.source;
@@ -415,7 +424,7 @@ function paintPieces(run,frame,count){
       const vx=(q[1]-p[1])/(q[0]-p[0]),vy=(q[2]-p[2])/(q[0]-p[0]);
       const x=p[1]+a*(q[1]-p[1]),y=p[2]+a*(q[2]-p[2]);
       paintTrail(x,y,vx,vy,chip.style[1]);
-      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true);
+      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true,Math.hypot(vx,vy));
     }else paintPiece(chip,p[1],p[2],p[3],tick-birth,true);
   }
 }
