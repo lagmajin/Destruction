@@ -20,6 +20,7 @@ from palette import (
     BALL,
     DOMINO,
     DUST,
+    EFFECTS,
     FLASH,
     LETTERING,
     MATERIALS as MATERIAL_STYLES,
@@ -240,6 +241,7 @@ def page(presets):
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
         .replace("/*RIMS*/{}", json.dumps(RIMS, separators=(",", ":")))
         .replace("/*FLASH*/{}", json.dumps(FLASH, separators=(",", ":")))
+        .replace("/*EFFECTS*/{}", json.dumps(EFFECTS, separators=(",", ":")))
         .replace("/*BACKGROUND*/'#09111c'", repr(BACKGROUND))
         .replace("/*BACKGROUND*/#09111c", BACKGROUND)
         .replace("/*BALL*/{}", json.dumps(BALL, separators=(",", ":")))

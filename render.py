@@ -17,6 +17,7 @@ from palette import (
     BALL,
     BALL_RINGS,
     DOMINO,
+    EFFECTS,
     FLASH,
     MATERIALS,
     RIMS,
@@ -464,12 +465,12 @@ class Scene:
                 mix(color, (255, 255, 255), 0.3),
             )
             if s == 1:
-                d.polygon(pts, color, "#071422")
+                d.polygon(pts, color, EFFECTS["outline"])
             else:
                 # Wide polygon outlines take a slow path in Pillow; a closed
                 # line is equivalent here and much faster when supersampled.
                 d.polygon(pts, color)
-                d.line(pts + [pts[0]], "#071422", s)
+                d.line(pts + [pts[0]], EFFECTS["outline"], s)
             # Each material gets its own rim: glass a bright thin edge, wood a
             # dark warm outline, concrete a pale grey one.
             if material == "wood":
@@ -505,7 +506,7 @@ class Scene:
                 )
             if age < 10:
                 d.line(
-                    pts + [pts[0]], "#fff9e7", max(1, round((1 + 2 * flash) * s))
+                    pts + [pts[0]], EFFECTS["birth_flash"], max(1, round((1 + 2 * flash) * s))
                 )
             if sim.material == "wood":
                 a, b = max(
@@ -525,7 +526,7 @@ class Scene:
             line = ((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s))
             # Soft halo, dark core, bright opening, then the advancing tip.
             d.line(line, mix(INK, self.edge_rgb, 0.3), 5 * s)
-            d.line(line, "#08182c", 3 * s)
+            d.line(line, EFFECTS["crack_core"], 3 * s)
             d.line(line, self.edge, s)
             if fraction < 1:
                 d.ellipse(

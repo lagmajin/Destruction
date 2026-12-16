@@ -44,6 +44,14 @@ LETTERING = {
     "spark": "#d2fbff",
 }
 
+# Shared stroke and flash colours for fragments and cracks.
+EFFECTS = {
+    "outline": "#071422",
+    "crack_core": "#08182c",
+    "birth_flash": "#fff9e7",
+    "fresh_contact": "#f2feff",
+}
+
 # Domino tiles alternate between these two faces, with a dark inlay band.
 DOMINO = {
     "dark": "#bafa78",

@@ -231,10 +231,14 @@ class FractureTests(unittest.TestCase):
         from render import DOMINO as RENDER_DOMINO
 
         self.assertIs(RENDER_DOMINO, DOMINO)
-        from palette import BACKGROUND, FLASH
+        from palette import BACKGROUND, EFFECTS, FLASH
 
-        for table in (DUST, DOMINO, FLASH, RIMS, SPARK_BASES, SPARK_ACCENTS):
+        for table in (DUST, DOMINO, EFFECTS, FLASH, RIMS, SPARK_BASES, SPARK_ACCENTS):
             self.assertIn(json.dumps(table, separators=(",", ":")), html)
+        for name in ("render.py", "lab.html"):
+            source = Path(name).read_text()
+            for value in EFFECTS.values():
+                self.assertNotIn(value, source)
         self.assertIn(BACKGROUND, html)
         for name in ("render.py", "bend_movie.py", "lab.html"):
             source = Path(name).read_text()

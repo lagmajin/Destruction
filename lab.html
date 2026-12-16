@@ -123,6 +123,7 @@ const ballStyle=/*BALL*/{};
 const rims=/*RIMS*/{};
 const flashColours=/*FLASH*/{};
 const sceneInk=/*BACKGROUND*/'#09111c';
+const effects=/*EFFECTS*/{};
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -430,7 +431,7 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0,flash=0){
     }
   }
   if(active){
-    ctx.strokeStyle=age<7?'#f2feff':'#10202a';
+    ctx.strokeStyle=age<7?effects.freshContact:effects.outline;
     ctx.lineWidth=1.15*(fine?.8:1);ctx.stroke(shape.face);
     // Each material gets its own rim: glass a bright double line, wood a
     // dark warm outline, concrete a pale grey one.
