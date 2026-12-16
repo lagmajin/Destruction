@@ -175,6 +175,12 @@ class Secondary:
         second = None if floor else self.live[b]
         contact = arbiter.contact_point_set
         n = contact.normal
+        # Rotational friction: rough fracture faces shed spin at contacts.
+        for shape in {a, b}:
+            body = shape.body
+            if body.body_type == pm.Body.DYNAMIC:
+                loss = arbiter.total_impulse.length / max(body.mass * 2400, 1e-9)
+                body.angular_velocity *= max(.5, 1 - loss)
         # A flat face can have two contacts. Count one shared impact at its center.
         p = sum((q.point_a + q.point_b for q in contact.points), V(0, 0)) / (
             2 * len(contact.points)
