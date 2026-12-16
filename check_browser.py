@@ -112,6 +112,10 @@ def check(page, url, bundle, folder):
         "data.amplitudes.length===data.polys.length"
         " && data.amplitudes.slice(data.levels[1].start).some(v=>v>0)"
     )
+    assert page.evaluate(
+        "data.fields.some(f=>f.kind==='storey' && f.level>0"
+        " && f.amps.slice(data.levels[1].start).some(v=>v>0))"
+    )
     page.locator("#dust").fill("140")
     with page.expect_download() as download:
         page.click("#noteSave")

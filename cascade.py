@@ -30,8 +30,10 @@ class Storey:
         self.moment = 0.0
         self.schedule = defaultdict(set)
         self.contacts = []
-        # Maximum wave amplitude that reached each cell, for display.
+        # Maximum wave amplitude that reached each cell, for display, and the
+        # field of each failure so one hit can be inspected on its own.
         self.arrival = {}
+        self.fieldEvents = []
         for i, (vertices, c) in enumerate(zip(self.panel.polys, self.panel.centers)):
             body = pm.Body(body_type=pm.Body.KINEMATIC)
             body.position = c + (0, self.offset)
@@ -59,16 +61,20 @@ class Storey:
             reach = min(1100, self.panel.spec.reach * ratio)
             decay = max(self.panel.spec.reach, 1.0) * (1 + ratio)
             self.load = self.moment = 0.0
+            amps = {}
             for i, *_ in self.incoming:
                 self.arrival[i] = max(self.arrival.get(i, 0.0), ratio)
+                amps[i] = max(amps.get(i, 0.0), ratio)
             self.schedule[tick].update(i for i, *_ in self.incoming)
             for j, d in self.panel.distances((x, 306)).items():
                 if j in self.detached or d > reach:
                     continue
                 amp = ratio * math.exp(-d / decay)
                 self.arrival[j] = max(self.arrival.get(j, 0.0), amp)
+                amps[j] = max(amps.get(j, 0.0), amp)
                 delay = math.ceil(d * HZ / self.panel.spec.wave)
                 self.schedule[tick + delay].add(j)
+            self.fieldEvents.append({"tick": tick, "amps": amps})
         self.incoming.clear()
         if tick not in self.schedule:
             return

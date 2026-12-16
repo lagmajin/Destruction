@@ -664,12 +664,17 @@ $('stressMode').onchange=draw;
 function syncStressModes(){
   const select=$('stressMode'), previous=select.value;
   select.innerHTML='<option value="history">履歴（最大到達）</option>';
-  let hits=0, returns=0;
+  let hits=0, returns=0, storeys={};
   for(const [k,field] of (data.fields||[]).entries()){
-    const back=field.kind==='return';
     const option=document.createElement('option');
     option.value=k;
-    option.textContent=`${back?'再衝突':'衝突'} ${back?++returns:++hits}　${(field.tick/data.hz).toFixed(2)} s`;
+    if(field.kind==='storey'){
+      const n=(storeys[field.level]=(storeys[field.level]||0)+1);
+      option.textContent=`段${field.level+1} 分離 ${n}　${(field.tick/data.hz).toFixed(2)} s`;
+    }else{
+      const back=field.kind==='return';
+      option.textContent=`${back?'再衝突':'衝突'} ${back?++returns:++hits}　${(field.tick/data.hz).toFixed(2)} s`;
+    }
     select.append(option);
   }
   if([...select.options].some(o=>o.value===previous))select.value=previous;

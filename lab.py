@@ -181,6 +181,31 @@ def simulate(params, stride=8):
                 amplitudes[level["start"] + i] = max(
                     amplitudes[level["start"] + i], amp
                 )
+    # Per-hit fields from every layer, flattened into the global cell order.
+    fields = []
+    for k, (layer, level) in enumerate(zip(layers, levels)):
+        snapshots = [
+            (field["tick"], field["kind"], field["amps"])
+            for field in getattr(layer, "fields", [])
+        ]
+        snapshots += [
+            (field["tick"], "storey", field["amps"])
+            for field in getattr(layer, "fieldEvents", [])
+        ]
+        for tick, kind, amps in snapshots:
+            row = [0.0] * len(parts)
+            for i, amp in amps.items():
+                if 0 <= i < len(layer.panel.polys):
+                    row[level["start"] + i] = amp
+            fields.append(
+                {
+                    "tick": tick,
+                    "kind": kind,
+                    "level": k,
+                    "amps": [round(a, 3) for a in row],
+                }
+            )
+    fields.sort(key=lambda field: field["tick"])
     return {
         "version": 2,
         **tracks.result(),
@@ -194,17 +219,7 @@ def simulate(params, stride=8):
         "returns": sim.returns,
         "cracks": sim.cracks,
         "amplitudes": [round(a, 3) for a in amplitudes],
-        "fields": [
-            {
-                "tick": field["tick"],
-                "kind": field["kind"],
-                "amps": [
-                    round(field["amps"].get(i, 0.0), 3)
-                    for i in range(len(sim.parts))
-                ],
-            }
-            for field in getattr(sim, "fields", [])
-        ],
+        "fields": fields,
         "centers": centers,
         "polys": polys,
         "events": events,

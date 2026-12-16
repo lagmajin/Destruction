@@ -252,6 +252,13 @@ class FractureTests(unittest.TestCase):
         self.assertEqual(len(replay["amplitudes"]), len(replay["polys"]))
         self.assertTrue(any(replay["amplitudes"][starts[1] : starts[2]]))
         self.assertTrue(any(replay["amplitudes"][starts[2] :]))
+        # Lower storeys record their own failure fields, not only the maximum.
+        self.assertTrue(
+            any(f["kind"] == "storey" and f["level"] > 0 for f in replay["fields"])
+        )
+        self.assertTrue(
+            all(len(f["amps"]) == len(replay["polys"]) for f in replay["fields"])
+        )
         events = replay["events"]
         # Contact impulses go through a rigid-body solver whose last-bit
         # rounding differs between platforms, so the exact release count and
