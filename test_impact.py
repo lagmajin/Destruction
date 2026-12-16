@@ -312,6 +312,11 @@ class BeamTests(unittest.TestCase):
             data = simulate(settings("material=" + material))
             self.assertLess(data["contact"], data["unload"])
             self.assertEqual(len(data["frames"]), len(data["profiles"]))
+            self.assertEqual(len(data["hinges"]), len(data["profiles"]))
+            if material == "elastic":
+                self.assertFalse(any(data["hinges"]))
+            else:
+                self.assertTrue(any(data["hinges"]))
             displacements = [
                 p[13][1] - data["profiles"][0][13][1] for p in data["profiles"]
             ]

@@ -136,6 +136,7 @@ def beam_playback(params, stride):
     angles = []
     frames = []
     profiles = []
+    hinges = []
     for tick in range(4 * HZ + 1):
         if tick % stride == 0 or tick == 4 * HZ:
             angles.append(round(sim.ball.angle, 5))
@@ -143,6 +144,14 @@ def beam_playback(params, stride):
                 [tick, round(sim.ball.position.x, 2), round(sim.ball.position.y, 2)]
             )
             profiles.append([[round(x, 2), round(y, 2)] for x, y in sim.profile()])
+            # Joints that yielded and stayed bent. A torn joint is None.
+            hinges.append(
+                [
+                    j
+                    for j, joint in enumerate(sim.joints)
+                    if joint is not None and abs(joint.rest_angle) > 0.002
+                ]
+            )
         if tick < 4 * HZ:
             sim.step()
     return {
@@ -152,6 +161,7 @@ def beam_playback(params, stride):
         "ballCracks": sim.surface.cracks,
         "frames": frames,
         "profiles": profiles,
+        "hinges": hinges,
         "unload": sim.unload,
         "markers": [sim.contact, sim.unload],
         "contact": sim.contact,
