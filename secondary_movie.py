@@ -4,11 +4,11 @@ import math
 import random
 import subprocess
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from collisions import Collision
 from impact import HZ, Impact
-from render import Scene, font
+from render import MATERIAL_EDGE, Scene, font, mix
 
 W, H = 1600, 900
 BG = "#09121e"
@@ -184,6 +184,32 @@ def comparison(kind):
         yield img
 
 
+def split_rings(d, sim, t, ox=160, oy=116):
+    """Fading split rings: material edge colour, dashed for floor contacts."""
+    for event in sim.secondary.splits:
+        age = t - event["tick"]
+        if not 0 <= age < 32:
+            continue
+        x, y = event["point"]
+        r = 5 + age * 0.62
+        material = sim.material
+        child = event["children"][0]
+        offset = child - sim.secondary.roots
+        if 0 <= offset < len(sim.secondary.children):
+            material = sim.secondary.children[offset].material
+        color = mix(
+            ImageColor.getrgb(BG),
+            ImageColor.getrgb(MATERIAL_EDGE.get(material, "#adf6ff")),
+            1 - age / 32,
+        )
+        box = (ox + x - r, oy + y - r, ox + x + r, oy + y + r)
+        if event["kind"] == "floor":
+            for start in range(0, 360, 60):
+                d.arc(box, start + age * 2, start + 32 + age * 2, fill=color, width=2)
+        else:
+            d.ellipse(box, outline=color, width=2)
+
+
 def panel():
     sim = Impact(mass=36)
     scene = Scene(sim)
@@ -201,18 +227,8 @@ def panel():
         d = ImageDraw.Draw(img)
         source = scene.frame()
         img.paste(source.crop((0, 0, 1280, 670)), (160, 116))
+        split_rings(d, sim, t)
         events = sim.secondary.splits
-        for event in events:
-            age = t - event["tick"]
-            if 0 <= age < 32:
-                x, y = event["point"]
-                r = 5 + age * 0.62
-                color = GREEN if event["kind"] == "floor" else ORANGE
-                d.ellipse(
-                    (160 + x - r, 116 + y - r, 160 + x + r, 116 + y + r),
-                    outline=color,
-                    width=2,
-                )
         num = sum(e["kind"] == "floor" for e in events)
         d.text(
             (106, 846),
