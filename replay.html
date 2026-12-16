@@ -1018,6 +1018,9 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0,flash=0){
   // A newly separated cell flashes with the amplitude that broke it.
   const born=active&&flash>0?Math.max(0,1-age/12)*flash:0;
   ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
+  // Offset highlight leaves a lit bevel on the upper-left edge.
+  ctx.save();ctx.translate(-1.2,-1.2);
+  ctx.fillStyle=lift(fill,.3);ctx.globalAlpha=.6;ctx.fill(shape.face);ctx.restore();
   // Glass reads as translucent; wood and concrete stay opaque.
   const glass=shape.material==='glass';
   ctx.fillStyle=tone;ctx.globalAlpha=glass?(fine?.7:.8):(fine?.86:1);

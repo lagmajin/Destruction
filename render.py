@@ -435,6 +435,11 @@ class Scene:
                         mix(INK, color, 0.25 + 0.3 * t),
                         width * s,
                     )
+            # Offset highlight leaves a lit bevel on the upper-left edge.
+            d.polygon(
+                [(p[0] - 1.2 * s, p[1] - 1.2 * s) for p in pts],
+                mix(color, (255, 255, 255), 0.3),
+            )
             if s == 1:
                 d.polygon(pts, color, "#071422")
             else:
