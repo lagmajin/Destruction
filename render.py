@@ -17,11 +17,14 @@ from palette import (
     BALL_RINGS,
     DOMINO,
     MATERIALS,
+    RIMS,
     SPARK_ACCENTS,
     SPARK_BASES,
     ball_color,
     ball_rim_rgb,
 )
+
+RIM_RGB = {name: ImageColor.getrgb(value) for name, value in RIMS.items()}
 
 PALETTE = {
     name: (ImageColor.getrgb(fill), edge)
@@ -470,7 +473,7 @@ class Scene:
             if material == "wood":
                 d.line(
                     pts + [pts[0]],
-                    "#6b3a1e",
+                    RIMS["wood"],
                     max(1, round((1.6 - 0.3 * heat + 2 * flash) * s)),
                 )
                 d.line(
@@ -480,22 +483,22 @@ class Scene:
                 )
                 grain = farthest_pair(pts)
                 if grain:
-                    d.line(grain, "#92502c", max(1, round(s)))
+                    d.line(grain, RIMS["grain"], max(1, round(s)))
             elif material == "concrete":
                 d.line(
                     pts + [pts[0]],
-                    mix((201, 208, 216), (255, 255, 255), 0.2 * heat),
+                    mix(RIM_RGB["concrete"], (255, 255, 255), 0.2 * heat),
                     max(1, round((1.8 - 0.3 * heat + 2 * flash) * s)),
                 )
             else:
                 d.line(
                     pts[:2],
-                    mix((234, 255, 255), (255, 255, 255), 0.3 * heat),
+                    mix(RIM_RGB["glass"], (255, 255, 255), 0.3 * heat),
                     max(1, round((1.2 - 0.3 * heat + 2 * flash) * s)),
                 )
                 d.line(
                     pts + [pts[0]],
-                    mix(INK, (234, 255, 255), 0.45),
+                    mix(INK, RIM_RGB["glass"], 0.45),
                     max(1, round(s)),
                 )
             if age < 10:
@@ -507,7 +510,7 @@ class Scene:
                     ((a, b) for a in pts for b in pts),
                     key=lambda pair: sum((v - w) ** 2 for v, w in zip(*pair)),
                 )
-                d.line((a, b), "#92502c", s)
+                d.line((a, b), RIMS["grain"], s)
         if not sim.broken:
             d.rectangle(
                 (224 * s, 306 * s, 1056 * s, 374 * s), outline=self.edge, width=3 * s
@@ -530,7 +533,7 @@ class Scene:
                         tip[0] * s + 2 * s,
                         tip[1] * s + 2 * s,
                     ),
-                    fill="#eaffff",
+                    fill=RIMS["glass"],
                 )
         flashes = [
             (h["tick"], sim.origin[0], 306, "#ffd18a", True, False) for h in sim.hits

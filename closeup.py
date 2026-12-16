@@ -6,7 +6,7 @@ from functools import lru_cache
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
-from palette import BALL, MATERIALS
+from palette import BALL, MATERIALS, RIMS
 from render import ball_rim, farthest_pair, font, mix, sphere
 from secondary import visible_fragments
 
@@ -115,16 +115,16 @@ def frame(sim, time, chapter, text, zoom, rate):
         d.polygon(pts, fill, INK, max(1, int(scale * 0.65)))
         # Material rim, matching the other renderers.
         if material == "wood":
-            d.line(pts + [pts[0]], "#6b3a1e", max(1, int(scale * 0.7)))
+            d.line(pts + [pts[0]], RIMS["wood"], max(1, int(scale * 0.7)))
             d.line(pts[:2], "#ffd294", max(1, int(scale * 0.8)))
             grain = farthest_pair(pts)
             if grain:
-                d.line(grain, "#92502c", max(1, int(scale * 0.5)))
+                d.line(grain, RIMS["grain"], max(1, int(scale * 0.5)))
         elif material == "concrete":
-            d.line(pts + [pts[0]], "#c9d0d8", max(1, int(scale * 0.7)))
+            d.line(pts + [pts[0]], RIMS["concrete"], max(1, int(scale * 0.7)))
         else:
-            d.line(pts + [pts[0]], "#1c3a4a", max(1, int(scale * 0.5)))
-            d.line(pts[:2], "#eaffff", max(1, int(scale * 0.8)))
+            d.line(pts + [pts[0]], RIMS["glass_dark"], max(1, int(scale * 0.5)))
+            d.line(pts[:2], RIMS["glass"], max(1, int(scale * 0.8)))
         if flash > 0.05:
             d.line(
                 pts + [pts[0]], "white", max(1, int(scale * (0.4 + 1.2 * flash)))

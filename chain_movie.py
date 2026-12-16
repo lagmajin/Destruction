@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
-from palette import BALL
+from palette import BALL, RIMS
 from playback import flatten_fields
 from render import (
     PALETTE,
@@ -127,13 +127,13 @@ def draw(sim, snapshot=None):
         d.polygon(pts, fill)
         # Material rims, matching lab.html and render.py.
         if material == "wood":
-            d.line(pts + [pts[0]], "#6b3a1e", 2)
+            d.line(pts + [pts[0]], RIMS["wood"], 2)
             d.line(pts[:2], mix(ImageColor.getrgb(edge), (255, 214, 150), 0.2), 1)
             grain = farthest_pair(pts)
             if grain:
-                d.line(grain, "#92502c", 1)
+                d.line(grain, RIMS["grain"], 1)
         elif material == "concrete":
-            d.line(pts + [pts[0]], "#c9d0d8", 2)
+            d.line(pts + [pts[0]], RIMS["concrete"], 2)
         else:
             d.line(pts + [pts[0]], mix(INK_RGB, (234, 255, 255), 0.45), 1)
             d.line(pts[:2], (234, 255, 255), 1)

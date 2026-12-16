@@ -12,6 +12,15 @@ MATERIALS = {
     "concrete": ("コンクリート", "#8995a3", "#d5dce3"),
 }
 
+# Fragment rim colours, shared by every renderer.
+RIMS = {
+    "wood": "#6b3a1e",
+    "grain": "#92502c",
+    "concrete": "#c9d0d8",
+    "glass": "#eaffff",
+    "glass_dark": "#1c3a4a",
+}
+
 # Domino tiles alternate between these two faces, with a dark inlay band.
 DOMINO = {
     "dark": "#bafa78",

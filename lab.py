@@ -20,6 +20,7 @@ from palette import (
     DOMINO,
     DUST,
     MATERIALS as MATERIAL_STYLES,
+    RIMS,
     SPARK_ACCENTS,
     SPARK_BASES,
 )
@@ -231,6 +232,7 @@ def page(presets):
             json.dumps(materials, ensure_ascii=False, separators=(",", ":")),
         )
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
+        .replace("/*RIMS*/{}", json.dumps(RIMS, separators=(",", ":")))
         .replace("/*BALL*/{}", json.dumps(BALL, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))

@@ -8,7 +8,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from collisions import Collision
 from impact import HZ, Impact
-from palette import MATERIALS
+from palette import MATERIALS, RIMS
 from render import MATERIAL_EDGE, Scene, farthest_pair, font, mix
 
 W, H = 1600, 900
@@ -89,16 +89,16 @@ def shard(d, pts, born, age, material="glass", flash=1):
     d.polygon([pts[0], pts[1], middle], mix(base, (255, 255, 255), 0.35))
     # Material rim, matching lab.html and render.py.
     if material == "wood":
-        d.line(pts + [pts[0]], "#6b3a1e", 2)
+        d.line(pts + [pts[0]], RIMS["wood"], 2)
         d.line(pts[:2], "#ffd294", 1)
         grain = farthest_pair(pts)
         if grain:
-            d.line(grain, "#92502c", 1)
+            d.line(grain, RIMS["grain"], 1)
     elif material == "concrete":
-        d.line(pts + [pts[0]], "#c9d0d8", 2)
+        d.line(pts + [pts[0]], RIMS["concrete"], 2)
     else:
-        d.line(pts + [pts[0]], "#1c3a4a", 1)
-        d.line(pts[:2], "#eaffff", 2)
+        d.line(pts + [pts[0]], RIMS["glass_dark"], 1)
+        d.line(pts[:2], RIMS["glass"], 2)
     if age < 0.045:
         # Birth flash, wider for splits that released more energy.
         d.line(pts + [pts[0]], "#e1ffff", 2 + round(2 * flash))

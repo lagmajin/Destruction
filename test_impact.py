@@ -202,12 +202,19 @@ class FractureTests(unittest.TestCase):
         html = page([])
         for name, (label, fill, edge) in MATERIALS.items():
             self.assertIn(f'"{name}":["{label}","{fill}","{edge}"]', html)
-        from palette import DOMINO
+        from pathlib import Path
+
+        from palette import DOMINO, RIMS
         from render import DOMINO as RENDER_DOMINO
 
         self.assertIs(RENDER_DOMINO, DOMINO)
-        for table in (DUST, DOMINO, SPARK_BASES, SPARK_ACCENTS):
+        for table in (DUST, DOMINO, RIMS, SPARK_BASES, SPARK_ACCENTS):
             self.assertIn(json.dumps(table, separators=(",", ":")), html)
+        # Rim colours are no longer repeated in the renderers.
+        for name in ("render.py", "chain_movie.py", "secondary_movie.py", "closeup.py"):
+            source = Path(name).read_text()
+            for value in RIMS.values():
+                self.assertNotIn(f'"{value}"', source)
 
     def test_material_response(self):
         counts = [len(run(Impact(material=m)).detached) for m in MATERIALS]
