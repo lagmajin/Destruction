@@ -110,6 +110,12 @@ footer{margin-top:14px}#info{color:#bdff72}
 &lt;script&gt;
 const el=id=&gt;document.getElementById(id), screenCanvas=document.querySelector(&#x27;canvas&#x27;);
 const ctx=screenCanvas.getContext(&#x27;2d&#x27;), W=1280,H=720, fps=30;
+// Standalone defaults; the bundled build overrides them from palette.py.
+const inkStyle=Object.assign(
+  {ink:&#x27;#baff66&#x27;,bg:&#x27;#101624&#x27;,glow:&#x27;#eaffff&#x27;,spark:&#x27;#d2fbff&#x27;},
+  {&quot;ink&quot;:&quot;#baff66&quot;,&quot;bg&quot;:&quot;#101624&quot;,&quot;glow&quot;:&quot;#eaffff&quot;,&quot;spark&quot;:&quot;#d2fbff&quot;}
+);
+el(&#x27;ink&#x27;).value=inkStyle.ink;el(&#x27;bg&#x27;).value=inkStyle.bg;
 ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=&#x27;high&#x27;;
 const layer=(w,h)=&gt;{const c=document.createElement(&#x27;canvas&#x27;);c.width=w;c.height=h;return c};
 const source=layer(W,H), brush=source.getContext(&#x27;2d&#x27;,{willReadFrequently:true});
@@ -367,7 +373,7 @@ function lightTile(tile){
   const g=canvas.getContext(&#x27;2d&#x27;);
   g.drawImage(tile,0,0);
   g.globalCompositeOperation=&#x27;source-in&#x27;;
-  g.fillStyle=&#x27;#eaffff&#x27;;g.fillRect(0,0,canvas.width,canvas.height);
+  g.fillStyle=inkStyle.glow;g.fillRect(0,0,canvas.width,canvas.height);
   return canvas;
 }
 function rebuild(){
@@ -516,7 +522,7 @@ function draw(f){
         const a=hash01(e.n*31+n*17+Math.floor(e.t))*Math.PI*2;
         const r0=2+age*1.4,r1=r0+2+3*heat;
         ctx.globalAlpha=k*.7;
-        ctx.strokeStyle=n%2?&#x27;#d2fbff&#x27;:ink;
+        ctx.strokeStyle=n%2?inkStyle.spark:ink;
         ctx.lineWidth=1;
         ctx.beginPath();
         ctx.moveTo(e.x+Math.cos(a)*r0,e.y+Math.sin(a)*r0);

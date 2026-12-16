@@ -19,6 +19,7 @@ from palette import (
     BALL,
     DOMINO,
     DUST,
+    LETTERING,
     MATERIALS as MATERIAL_STYLES,
     RIMS,
     SPARK_ACCENTS,
@@ -222,10 +223,13 @@ def simulate(params, stride=8):
 
 def page(presets):
     materials = {name: list(style) for name, style in MATERIAL_STYLES.items()}
+    lettering = (ROOT / "lettering.html").read_text().replace(
+        "/*LETTERING*/{}", json.dumps(LETTERING, separators=(",", ":"))
+    )
     return (
         (ROOT / "lab.html")
         .read_text()
-        .replace("<!--TYPEFX-->", html.escape((ROOT / "lettering.html").read_text()))
+        .replace("<!--TYPEFX-->", html.escape(lettering))
         .replace("/*PRESETS*/[]", json.dumps(presets, separators=(",", ":")))
         .replace(
             "/*MATERIALS*/{}",

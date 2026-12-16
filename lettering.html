@@ -73,6 +73,12 @@ footer{margin-top:14px}#info{color:#bdff72}
 <script>
 const el=id=>document.getElementById(id), screenCanvas=document.querySelector('canvas');
 const ctx=screenCanvas.getContext('2d'), W=1280,H=720, fps=30;
+// Standalone defaults; the bundled build overrides them from palette.py.
+const inkStyle=Object.assign(
+  {ink:'#baff66',bg:'#101624',glow:'#eaffff',spark:'#d2fbff'},
+  /*LETTERING*/{}
+);
+el('ink').value=inkStyle.ink;el('bg').value=inkStyle.bg;
 ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
 const layer=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const source=layer(W,H), brush=source.getContext('2d',{willReadFrequently:true});
@@ -330,7 +336,7 @@ function lightTile(tile){
   const g=canvas.getContext('2d');
   g.drawImage(tile,0,0);
   g.globalCompositeOperation='source-in';
-  g.fillStyle='#eaffff';g.fillRect(0,0,canvas.width,canvas.height);
+  g.fillStyle=inkStyle.glow;g.fillRect(0,0,canvas.width,canvas.height);
   return canvas;
 }
 function rebuild(){
@@ -479,7 +485,7 @@ function draw(f){
         const a=hash01(e.n*31+n*17+Math.floor(e.t))*Math.PI*2;
         const r0=2+age*1.4,r1=r0+2+3*heat;
         ctx.globalAlpha=k*.7;
-        ctx.strokeStyle=n%2?'#d2fbff':ink;
+        ctx.strokeStyle=n%2?inkStyle.spark:ink;
         ctx.lineWidth=1;
         ctx.beginPath();
         ctx.moveTo(e.x+Math.cos(a)*r0,e.y+Math.sin(a)*r0);

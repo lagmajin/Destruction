@@ -166,6 +166,22 @@ class FractureTests(unittest.TestCase):
             self.assertNotIn("(255, 128, 67)", Path(name).read_text())
         self.assertNotIn("#ffe9c2", Path("lab.html").read_text())
 
+    def test_lettering_palette(self):
+        import html
+        import json
+        from pathlib import Path
+
+        from lab import page
+        from palette import LETTERING
+
+        document = page([])
+        self.assertIn(
+            html.escape(json.dumps(LETTERING, separators=(",", ":"))), document
+        )
+        source = Path("lettering.html").read_text()
+        self.assertIn("inkStyle.glow", source)
+        self.assertIn("inkStyle.spark", source)
+
     def test_bend_movie_beam_colours(self):
         from bend_movie import CYAN, LIME
         from palette import MATERIALS

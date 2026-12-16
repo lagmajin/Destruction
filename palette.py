@@ -27,6 +27,14 @@ RIMS = {
     "glass_dark": "#1c3a4a",
 }
 
+# Lettering ink palette: editable ink and background, fixed glow and spark.
+LETTERING = {
+    "ink": "#baff66",
+    "bg": "#101624",
+    "glow": "#eaffff",
+    "spark": "#d2fbff",
+}
+
 # Domino tiles alternate between these two faces, with a dark inlay band.
 DOMINO = {
     "dark": "#bafa78",
