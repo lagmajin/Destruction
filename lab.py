@@ -16,6 +16,7 @@ from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
 from palette import (
+    BALL,
     DOMINO,
     DUST,
     MATERIALS as MATERIAL_STYLES,
@@ -230,6 +231,7 @@ def page(presets):
             json.dumps(materials, ensure_ascii=False, separators=(",", ":")),
         )
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
+        .replace("/*BALL*/[]", json.dumps(BALL, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))
         .replace(

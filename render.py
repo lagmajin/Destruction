@@ -13,12 +13,12 @@ from impact import HZ, Impact
 from secondary import visible_fragments
 
 from palette import (
-    BALL_GRADIENT,
+    BALL_RINGS,
     DOMINO,
     MATERIALS,
     SPARK_ACCENTS,
     SPARK_BASES,
-    ball_stop,
+    ball_color,
 )
 
 PALETTE = {
@@ -67,10 +67,10 @@ def font(size):
 def sphere():
     image = Image.new("RGBA", (98, 98))
     brush = ImageDraw.Draw(image)
-    for i in range(BALL_GRADIENT["rings"]):
+    for i in range(BALL_RINGS):
         brush.ellipse(
             (1 + i * 0.72, 1 + i * 0.55, 97 - i * 1.28, 97 - i * 1.45),
-            ball_stop(i),
+            ball_color(1 - i / (BALL_RINGS - 1)),
         )
     return image
 

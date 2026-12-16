@@ -119,6 +119,7 @@ const presets=/*PRESETS*/[], offline=presets.length>0;
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
 const materials=/*MATERIALS*/{};
 const dominoStyle=/*DOMINO*/{};
+const ballStops=/*BALL*/[];
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -690,7 +691,7 @@ function syncStressModes(){
 
 function paintBall(x,y,alpha=1,radius=48){
   const grad=ctx.createRadialGradient(x-16,y-18,0,x,y,radius);
-  grad.addColorStop(0,'#ffe6ac');grad.addColorStop(.56,'#ff8043');grad.addColorStop(1,'#c63523');
+  for(const [stop,color] of ballStops)grad.addColorStop(stop,color);
   ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=grad;
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
   // Upper-left rim light.

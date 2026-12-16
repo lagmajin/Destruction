@@ -58,22 +58,23 @@ def srgb_linear(hex_color):
     return tuple(round(channel(value >> shift & 255), 4) for shift in (16, 8, 0))
 
 
-# Ball sprite gradient: each ring brightens by step, with red capped.
-BALL_GRADIENT = {
-    "rings": 49,
-    "start": (201, 47, 22),
-    "step": (3, 3, 2),
-    "red_cap": 54,
-}
+# The ball's three-stop ramp, shared by the browser gradient and the sprite.
+BALL = ((0.0, "#ffe6ac"), (0.56, "#ff8043"), (1.0, "#c63523"))
+BALL_RINGS = 49
 
 
-def ball_stop(i):
-    start, step = BALL_GRADIENT["start"], BALL_GRADIENT["step"]
-    return (
-        start[0] + min(BALL_GRADIENT["red_cap"], i * step[0]),
-        start[1] + i * step[1],
-        start[2] + i * step[2],
-    )
+def ball_color(t):
+    """Sample the ball ramp at t in [0, 1]: 0 is the centre, 1 the edge."""
+    t = min(1.0, max(0.0, t))
+    stops = [
+        (position, tuple(int(hue[1:][k : k + 2], 16) for k in (0, 2, 4)))
+        for position, hue in BALL
+    ]
+    for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+        if t <= t1:
+            weight = (t - t0) / (t1 - t0)
+            return tuple(round(a + (b - a) * weight) for a, b in zip(c0, c1))
+    return stops[-1][1]
 
 
 # Linear RGB props for the 3D studio: floor, steel, inlay stripe, ball.

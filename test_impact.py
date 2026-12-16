@@ -144,17 +144,21 @@ class FractureTests(unittest.TestCase):
         self.assertLess(sum(studio["Inner glaze"]), sum(studio["Glaze"]))
 
     def test_ball_gradient(self):
+        import json
         from pathlib import Path
 
-        from palette import BALL_GRADIENT, ball_stop
+        from lab import page
+        from palette import BALL, BALL_RINGS, ball_color
         from render import sphere
 
-        self.assertEqual(ball_stop(0), BALL_GRADIENT["start"])
-        last = ball_stop(BALL_GRADIENT["rings"] - 1)
-        self.assertEqual(last[0], 255)
+        self.assertEqual(ball_color(0), (255, 230, 172))
+        self.assertEqual(ball_color(0.56), (255, 128, 67))
+        self.assertEqual(ball_color(1), (198, 53, 35))
+        self.assertEqual(BALL_RINGS, 49)
         self.assertEqual(sphere().size, (98, 98))
-        # render.py paints the sprite from the palette.
-        self.assertIn("ball_stop(i)", Path("render.py").read_text())
+        # render.py samples the ramp; the browser receives the same stops.
+        self.assertIn("ball_color(", Path("render.py").read_text())
+        self.assertIn(json.dumps(BALL, separators=(",", ":")), page([]))
 
     def test_studio_props(self):
         from pathlib import Path
