@@ -7,6 +7,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from palette import BACKGROUND
+
 
 def frames(page):
     page.set_content(Path("replay.html").read_text())
@@ -29,10 +31,9 @@ def frames(page):
         *range(620, 720, 3),
         *range(720, 1250, 6),
     ]:
-        image = page.evaluate(
-            """t=>{
+        script = """t=>{
           const g=film.getContext('2d');
-          g.fillStyle='#09111c';g.fillRect(0,0,1600,900);
+          g.fillStyle=SCENE_INK;g.fillRect(0,0,1600,900);
           pair.forEach(({run,dust},i)=>{
             data=run;particles=dust;index=0;seek(t);
             const x=800*i;
@@ -51,9 +52,8 @@ def frames(page):
           });
           g.fillStyle='#3b5369';g.fillRect(799,20,2,860);
           return film.toDataURL('image/jpeg',.97).split(',')[1];
-        }""",
-            tick,
-        )
+        }""".replace("SCENE_INK", repr(BACKGROUND))
+        image = page.evaluate(script, tick)
         yield base64.b64decode(image)
 
 

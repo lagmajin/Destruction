@@ -240,6 +240,10 @@ class FractureTests(unittest.TestCase):
             source = Path(name).read_text()
             for value in FLASH.values():
                 self.assertNotIn(value, source)
+        for name in ("compare_movie.py", "rebound_movie.py"):
+            source = Path(name).read_text()
+            self.assertIn("SCENE_INK", source)
+            self.assertNotIn("#09111c", source)
         for name in (
             "render.py",
             "chain_movie.py",

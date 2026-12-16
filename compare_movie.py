@@ -3,6 +3,7 @@
 import base64
 from pathlib import Path
 
+from palette import BACKGROUND
 from rebound_movie import export_movie
 
 
@@ -29,9 +30,9 @@ def frames(page):
         *range(1000, 1440, 5),
         *[1440] * 55,
     ]:
-        image = page.evaluate(
-            """t=>{
+        script = """t=>{
           const g=film.getContext('2d');
+          // #0e1925 is the composite frame's own chrome, not the replay ink.
           g.fillStyle='#0e1925';g.fillRect(0,0,1600,900);
           const smooth=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
           const follow=smooth((t-300)/230), wide=smooth((t-800)/580);
@@ -45,7 +46,7 @@ def frames(page):
             const x=800*i;
             const n=run.frames[index].length/3-1;
             const a=+$('pairCount').textContent,b=+$('floorCount').textContent;
-            g.fillStyle='#09111c';g.fillRect(x,112,800,600);
+            g.fillStyle=SCENE_INK;g.fillRect(x,112,800,600);
             const h=Math.min(bottom-75,height);
             g.drawImage(ctx.canvas,640-width/2,bottom-h,width,h,x,712-h*800/width,800,h*800/width);
             const accent=i?'#95edfc':'#a5b6c9';
@@ -62,9 +63,8 @@ def frames(page):
           text('同一時刻で比較',700,870,'#b9c9da',24);
           text((t/480).toFixed(3)+' s',1430,870,'#95edfc',26);
           return film.toDataURL('image/jpeg',.97).split(',')[1];
-        }""",
-            tick,
-        )
+        }""".replace("SCENE_INK", repr(BACKGROUND))
+        image = page.evaluate(script, tick)
         yield base64.b64decode(image)
 
 
