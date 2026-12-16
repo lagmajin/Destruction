@@ -3,6 +3,39 @@
 import math
 
 
+def flatten_fields(layers, levels, count, digits=3):
+    """Per-hit stress fields from every layer, in the global cell order.
+
+    Each layer contributes its solved hit fields and, for a Storey, the field
+    of every failure. Rows carry the layer index so a selector can label them.
+    """
+    fields = []
+    for k, (layer, level) in enumerate(zip(layers, levels)):
+        snapshots = [
+            (field["tick"], field["kind"], field["amps"])
+            for field in getattr(layer, "fields", [])
+        ]
+        snapshots += [
+            (field["tick"], "storey", field["amps"])
+            for field in getattr(layer, "fieldEvents", [])
+        ]
+        for tick, kind, amps in snapshots:
+            row = [0.0] * count
+            for i, amp in amps.items():
+                if 0 <= i < len(layer.panel.polys):
+                    row[level["start"] + i] = amp
+            fields.append(
+                {
+                    "tick": tick,
+                    "kind": kind,
+                    "level": k,
+                    "amps": [round(a, digits) for a in row],
+                }
+            )
+    fields.sort(key=lambda field: field["tick"])
+    return fields
+
+
 def pose(body):
     x, y = body.position
     return round(x, 2), round(y, 2), round(body.angle, 4)

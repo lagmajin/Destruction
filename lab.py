@@ -15,7 +15,7 @@ from cascade import Cascade
 from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
-from playback import SecondaryTracks, pose
+from playback import SecondaryTracks, flatten_fields, pose
 
 ROOT = Path(__file__).parent
 
@@ -181,31 +181,7 @@ def simulate(params, stride=8):
                 amplitudes[level["start"] + i] = max(
                     amplitudes[level["start"] + i], amp
                 )
-    # Per-hit fields from every layer, flattened into the global cell order.
-    fields = []
-    for k, (layer, level) in enumerate(zip(layers, levels)):
-        snapshots = [
-            (field["tick"], field["kind"], field["amps"])
-            for field in getattr(layer, "fields", [])
-        ]
-        snapshots += [
-            (field["tick"], "storey", field["amps"])
-            for field in getattr(layer, "fieldEvents", [])
-        ]
-        for tick, kind, amps in snapshots:
-            row = [0.0] * len(parts)
-            for i, amp in amps.items():
-                if 0 <= i < len(layer.panel.polys):
-                    row[level["start"] + i] = amp
-            fields.append(
-                {
-                    "tick": tick,
-                    "kind": kind,
-                    "level": k,
-                    "amps": [round(a, 3) for a in row],
-                }
-            )
-    fields.sort(key=lambda field: field["tick"])
+    fields = flatten_fields(layers, levels, len(parts))
     return {
         "version": 2,
         **tracks.result(),

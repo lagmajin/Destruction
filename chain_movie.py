@@ -5,6 +5,7 @@ import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
+from playback import flatten_fields
 from render import PALETTE, Scene, font, hsl, mix, sphere
 from secondary import visible_fragments
 
@@ -30,7 +31,7 @@ TITLE = jp(35)
 SMALL = jp(21)
 
 
-def draw(sim):
+def draw(sim, snapshot=None):
     img = Image.new("RGB", (1280, sim.height), INK)
     d = ImageDraw.Draw(img)
     for x in range(40, 1280, 40):
@@ -42,14 +43,29 @@ def draw(sim):
         if y < sim.height - 78:
             for k in range(y + 25, b, 32):
                 d.line((x + 6, k, x + 24, k), "#496078", 3)
-    for level, layer in enumerate([sim, *sim.lower]):
+    layers = [sim, *sim.lower]
+    starts, total = [], 0
+    for layer in layers:
+        starts.append(total)
+        total += len(layer.panel.polys)
+    if snapshot is None:
+        amps = [0.0] * total
+        for layer, start in zip(layers, starts):
+            for i, amp in getattr(layer, "arrival", {}).items():
+                if 0 <= i < len(layer.panel.polys):
+                    amps[start + i] = amp
+    else:
+        fields = flatten_fields(layers, [{"start": start} for start in starts], total)
+        if not 0 <= snapshot < len(fields):
+            raise ValueError("snapshot index outside the recorded fields")
+        amps = fields[snapshot]["amps"]
+    peak = max(amps, default=0.0)
+    for level, (layer, start) in enumerate(zip(layers, starts)):
         color, edge = PALETTE[layer.material]
         offset = getattr(layer, "offset", 0)
-        arrival = getattr(layer, "arrival", {})
-        peak = max(arrival.values(), default=0.0)
         for i, poly in enumerate(layer.panel.polys):
             if i not in layer.detached:
-                heat = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
+                heat = min(1.0, amps[start + i] / peak) if peak else 0.0
                 fill = (
                     mix(color, hsl(200 - 160 * heat, 90, 56 + 18 * heat), 0.3 * heat)
                     if heat
