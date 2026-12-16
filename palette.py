@@ -7,7 +7,8 @@ What belongs here: anything tied to a material, the ball, the domino tiles,
 dust, sparks, rims or the 3D studio. Scene chrome stays local to each
 renderer: backgrounds (INK/BG), grid dots, walls and supports, text and
 labels, impact-flash and hinge-marker accents. Those are deliberate art
-choices per scene, not material identity.
+choices per scene, not material identity. See docs/render-colours.md for the
+full split.
 """
 
 # Scene background, shared by every renderer.
