@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import pymunk as pm
@@ -5,6 +6,7 @@ from pymunk import Vec2d as V
 
 from collisions import Collision
 from impact import HZ, Impact
+from playback import piece_pose
 from secondary import MAX_DEPTH, MIN_AREA, Hit, Secondary, cut
 
 
@@ -103,6 +105,45 @@ class CollisionTests(unittest.TestCase):
         advance(sim, HZ * 2)
         self.assertEqual(len(sim.secondary.splits), 5)
         self.assertEqual(len({s["parent"] for s in sim.secondary.splits}), 5)
+
+    def test_resting_shards_merge(self):
+        sim = Impact(mass=36)
+        advance(sim, HZ * 3)
+        system = sim.secondary
+        self.assertTrue(system.merges)
+        groups = {}
+        for piece in system.live.values():
+            groups.setdefault(id(piece.shape.body), []).append(piece)
+        merged = [g for g in groups.values() if len(g) > 1]
+        self.assertTrue(merged)
+        for group in merged:
+            for piece in group:
+                self.assertIsNotNone(piece.local)
+                self.assertEqual(len(piece.local), 3)
+            # Welded pieces keep their relative geometry as the body moves.
+            body = group[0].shape.body
+            first = piece_pose(body, group[0].local)
+            for piece in group[1:]:
+                now = piece_pose(body, piece.local)
+                self.assertAlmostEqual(
+                    math.hypot(now[0] - first[0], now[1] - first[1]),
+                    math.hypot(
+                        piece.local[0] - group[0].local[0],
+                        piece.local[1] - group[0].local[1],
+                    ),
+                    delta=0.05,
+                )
+
+    def test_piece_pose_inside_merged_body(self):
+        body = pm.Body()
+        body.position = (120, 80)
+        body.angle = 0.4
+        x, y, angle = piece_pose(body, (15.0, -7.0, 0.25))
+        where = body.local_to_world(V(15, -7))
+        self.assertAlmostEqual(x, where.x, places=2)
+        self.assertAlmostEqual(y, where.y, places=2)
+        self.assertAlmostEqual(angle, 0.65, places=4)
+        self.assertEqual(piece_pose(body, None), (120, 80, 0.4))
 
     def test_shard_history_and_area(self):
         sim = Impact(mass=36)

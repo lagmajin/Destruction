@@ -41,13 +41,20 @@ def _drag(body, gravity, damping, dt):
 
 from pymunk import Vec2d as V
 
-from playback import pose
+from playback import piece_pose, pose
 
 # Only potentially breakable bodies need a Python collision callback.
 CHIP, FINES, FLOOR = 60, 61, 62
 MIN_AREA = 48.0
 MAX_DEPTH = 2
 MAX_SPLITS = 96
+# Resting non-breakable shards close together are welded into one rigid body.
+# They already sit in a pile, so their relative motion is negligible, and the
+# merge removes their mutual contacts and their separate integration.
+MERGE_TICKS = 60
+MERGE_SPEED = 8.0  # px/s
+MERGE_SPIN = 0.25  # rad/s
+MERGE_RADIUS = 46.0  # px
 # Critical normal speeds for a central impact against an immovable surface.
 STRENGTH = {"glass": 300.0, "wood": 430.0, "concrete": 355.0}
 
@@ -59,6 +66,9 @@ class Piece:
     material: str
     generation: int
     shape: pm.Poly
+    # Pose offset inside a merged body: (dx, dy, dangle). None while the piece
+    # has a body of its own.
+    local: tuple | None = None
 
 
 @dataclass(slots=True)
@@ -140,6 +150,8 @@ class Secondary:
         self.roots = 0
         self.landings = []
         self.landed = set()
+        self.rest = {}
+        self.merges = []
         self.tick = 0
         for pair in ((CHIP, FLOOR), (CHIP, CHIP), (CHIP, FINES)):
             space.on_collision(*pair, begin=self._impact)
@@ -234,8 +246,6 @@ class Secondary:
 
     def finish(self, tick):
         self.tick = tick
-        if not self.pending:
-            return
         # Simultaneous contacts must not split a body twice in the same step.
         for shape, hit in sorted(
             self.pending.items(), key=lambda item: self.live[item[0]].id
@@ -247,6 +257,109 @@ class Secondary:
             if halves is not None:
                 self._replace(piece, hit, halves, tick)
         self.pending.clear()
+        self._settle(tick)
+
+    def _units(self):
+        """Group live pieces by their current body."""
+        units = {}
+        for shape, piece in self.live.items():
+            if shape.body.body_type == pm.Body.DYNAMIC:
+                units.setdefault(shape.body, []).append(piece)
+        return units
+
+    def _settle(self, tick):
+        """Weld resting fines shards that lie close together into one body."""
+        units = self._units()
+        ready = []
+        for body, pieces in units.items():
+            if any(
+                p.generation == 0 or p.shape.collision_type != FINES for p in pieces
+            ):
+                continue
+            if body.velocity.length < MERGE_SPEED and abs(body.angular_velocity) < MERGE_SPIN:
+                count = self.rest.get(body, 0) + 1
+                self.rest[body] = count
+                if count >= MERGE_TICKS:
+                    ready.append(body)
+            else:
+                self.rest.pop(body, None)
+        if len(ready) < 2:
+            return
+        for group in self._clusters(ready):
+            if len(group) > 1:
+                self._merge(group, units, tick)
+
+    def _clusters(self, ready):
+        """Connected groups of resting bodies within MERGE_RADIUS."""
+        grid = {}
+        for body in ready:
+            p = body.position
+            grid.setdefault((int(p.x // MERGE_RADIUS), int(p.y // MERGE_RADIUS)), []).append(body)
+        seen, groups = set(), []
+        for body in ready:
+            if body in seen:
+                continue
+            seen.add(body)
+            stack, group = [body], []
+            while stack:
+                q = stack.pop()
+                group.append(q)
+                p = q.position
+                cx, cy = int(p.x // MERGE_RADIUS), int(p.y // MERGE_RADIUS)
+                for gx in (cx - 1, cx, cx + 1):
+                    for gy in (cy - 1, cy, cy + 1):
+                        for other in grid.get((gx, gy), ()):
+                            if other in seen:
+                                continue
+                            if (other.position - p).length <= MERGE_RADIUS:
+                                seen.add(other)
+                                stack.append(other)
+            groups.append(group)
+        return groups
+
+    def _merge(self, group, units, tick):
+        """Move the shapes of resting bodies onto one body, keeping momentum."""
+        pieces = [piece for body in group for piece in units[body]]
+        mass = sum(body.mass for body in group)
+        com = sum((body.position * body.mass for body in group), V(0, 0)) / mass
+        momentum = sum((body.velocity * body.mass for body in group), V(0, 0))
+        angular = 0.0
+        for body in group:
+            r = body.position - com
+            angular += body.moment * body.angular_velocity + r.cross(
+                body.velocity * body.mass
+            )
+        merged = pm.Body(mass, 1.0)
+        merged.position = com
+        merged.angle = 0.0
+        self.space.add(merged)
+        for piece in pieces:
+            old, parent = piece.shape, piece.shape.body
+            wx, wy, angle = piece_pose(parent, piece.local)
+            vertices = [parent.local_to_world(v) - com for v in old.get_vertices()]
+            shape = pm.Poly(merged, vertices)
+            shape.density = old.density
+            shape.friction = old.friction
+            shape.elasticity = old.elasticity
+            shape.collision_type = old.collision_type
+            self.space.add(shape)
+            piece.local = (wx - com.x, wy - com.y, angle)
+            del self.live[old]
+            piece.shape = shape
+            self.live[shape] = piece
+            self.space.remove(old)
+        for body in group:
+            self.space.remove(body)
+            self.rest.pop(body, None)
+        merged.velocity = momentum / mass
+        merged.angular_velocity = angular / merged.moment if merged.moment else 0.0
+        self.merges.append(
+            {
+                "tick": tick,
+                "pieces": [p.id for p in pieces],
+                "position": [round(v, 2) for v in com],
+            }
+        )
 
     def _replace(self, piece, hit, halves, tick):
         shape = piece.shape
