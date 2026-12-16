@@ -2,7 +2,7 @@
 
 import subprocess
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
 from playback import flatten_fields
@@ -10,6 +10,7 @@ from render import PALETTE, Scene, font, hsl, mix, sphere
 from secondary import visible_fragments
 
 INK = "#0a121e"
+INK_RGB = ImageColor.getrgb(INK)
 LIGHT = "#eef4fa"
 MUTED = "#8799ae"
 ACCENT = "#bafa78"
@@ -92,8 +93,17 @@ def draw(sim, snapshot=None):
         color, edge = PALETTE[material]
         pts = [tuple(shape.body.local_to_world(v)) for v in shape.get_vertices()]
         shade = i * 19 % 48 - 24
-        d.polygon(pts, tuple(c + shade for c in color), INK)
-        d.line(pts[:2], edge, 2)
+        fill = tuple(c + shade for c in color)
+        d.polygon(pts, fill)
+        # Material rims, matching lab.html and render.py.
+        if material == "wood":
+            d.line(pts + [pts[0]], "#6b3a1e", 2)
+            d.line(pts[:2], mix(ImageColor.getrgb(edge), (255, 214, 150), 0.2), 1)
+        elif material == "concrete":
+            d.line(pts + [pts[0]], "#c9d0d8", 2)
+        else:
+            d.line(pts + [pts[0]], mix(INK_RGB, (234, 255, 255), 0.45), 1)
+            d.line(pts[:2], (234, 255, 255), 1)
         if sim.tick - t < 7:
             d.line(pts + [pts[0]], "white", 2)
     x, y = sim.ball.position
