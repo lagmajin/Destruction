@@ -791,6 +791,16 @@ function draw(){
       ctx.fillStyle='#fa7944';ctx.fill();
       ctx.strokeStyle='#ffd9b0';ctx.lineWidth=1;ctx.stroke();
     }
+    // Curvature legend: straight to yielded, same ramp as the beam colour.
+    const lx=240,ly=300,lw=110,lh=8;
+    for(let k=0;k<lw;k++){
+      const heat=k/(lw-1);
+      ctx.fillStyle=`hsl(${200-160*heat} 88% ${56+18*heat}%)`;
+      ctx.fillRect(lx+k,ly,1,lh);
+    }
+    ctx.fillStyle='#8ca6c0';ctx.font='12px sans-serif';
+    ctx.fillText('まっすぐ',lx,ly+lh+14);
+    ctx.fillText('降伏',lx+lw-24,ly+lh+14);
   }
   drawDust();
   drawImpactFlash();

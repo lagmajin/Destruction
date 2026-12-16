@@ -7,7 +7,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from render import font, mix, sphere
+from render import font, hsl, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
@@ -70,6 +70,13 @@ def draw(sim, color):
         if abs(joint.rest_angle) > 0.002:
             x, y = points[j + 1]
             d.ellipse((x - 6, y - 6, x + 6, y + 6), "#fa7944")
+    # Curvature legend: straight (cool) to yielded (hot).
+    lx, ly, lw, lh = 240, 320, 110, 8
+    for k in range(lw):
+        heat = k / (lw - 1)
+        d.line((lx + k, ly, lx + k, ly + lh), fill=hsl(200 - 160 * heat, 88, 56 + 18 * heat))
+    d.text((lx, ly - 6), "まっすぐ", font=jp(16), fill="#8ca6c0", anchor="ls")
+    d.text((lx + lw, ly - 6), "降伏", font=jp(16), fill="#8ca6c0", anchor="rs")
     if sim.tick <= sim.unload:
         x, y = sim.ball.position
         # Faint afterimages behind the falling ball, as in the main renderer.
