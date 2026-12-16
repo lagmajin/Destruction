@@ -112,7 +112,7 @@ def draw(sim, snapshot=None):
     return img
 
 
-def movie():
+def movie(snapshot=None, path="chain.mp4"):
     pair = [Cascade(resilience=r) for r in (0.45, 1)]
     cmd = [
         "ffmpeg",
@@ -141,7 +141,7 @@ def movie():
         "yuv420p",
         "-movflags",
         "+faststart",
-        "chain.mp4",
+        path,
     ]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
         for step in [8] * 28 + [2] * 135 + [4] * 60 + [2] * 90 + [6] * 100:
@@ -149,7 +149,9 @@ def movie():
             d = ImageDraw.Draw(img)
             for k, sim in enumerate(pair):
                 img.paste(
-                    draw(sim).resize((880, 899), Image.Resampling.LANCZOS),
+                    draw(sim, snapshot=snapshot).resize(
+                        (880, 899), Image.Resampling.LANCZOS
+                    ),
                     (40 + 960 * k, 97),
                 )
                 d.text(
@@ -198,4 +200,14 @@ def movie():
 
 
 if __name__ == "__main__":
-    movie()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--snapshot",
+        type=int,
+        help="show one recorded storey-failure field instead of the history",
+    )
+    parser.add_argument("--out", default="chain.mp4")
+    args = parser.parse_args()
+    movie(args.snapshot, args.out)
