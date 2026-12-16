@@ -193,16 +193,26 @@ class Panel:
             return []
         parents = {}
         field = self.wave(V(x, 306), ratio, parents=parents)
+        # Superpose every path's contribution for the display, capped at the
+        # source amplitude. Separation still uses the least-cost field.
+        decay = max(self.spec.reach, 1.0) * (1 + max(ratio, 0))
+        load = {i: amp for i, (_, amp) in field.items()}
+        for j, i in parents.items():
+            delta = self.centers[i] - self.centers[j]
+            step = V(delta.x, delta.y * self.spec.grain**0.65).length
+            load[j] += field[i][1] * WAVE_TRANSMISSION * math.exp(-step / decay)
+        for j in load:
+            load[j] = min(ratio, load[j])
 
         def arrival(i):
             # Crack speed follows the remaining stress, up to the material's
             # wave speed, so tips slow down as they approach arrest.
-            speed = self.spec.wave * min(1.0, max(.2, field[i][1]))
+            speed = self.spec.wave * min(1.0, max(.2, load[i]))
             return tick + field[i][0] * hz / (speed * 2.8)
 
         out = []
         for j, i in parents.items():
-            if field[j][1] < .5:
+            if load[j] < .5:
                 continue
             key = self.shared.get((min(i, j), max(i, j)))
             if key is None:
