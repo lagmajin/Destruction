@@ -398,6 +398,32 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0,flash=0){
     ctx.fillStyle=`hsl(${200-160*heat} 90% ${56+10*heat}%)`;
     ctx.fill(shape.face);ctx.globalAlpha=1;
   }
+  if(active && shape.local){
+    const vs=shape.local;
+    let cx=0,cy=0;for(const [vx,vy] of vs){cx+=vx;cy+=vy}
+    cx/=vs.length;cy/=vs.length;
+    if(shape.material==='concrete'){
+      // Pits inside the shard: points between the centroid and a vertex stay
+      // inside a convex fragment.
+      const seed=Math.abs(Math.round(vs[0][0]*3+vs[0][1]*5));
+      ctx.save();
+      for(let k=0;k<3;k++){
+        const v=vs[(k*5+2)%vs.length],t=.32+hash01(seed+k*7)*.3;
+        const px=cx+(v[0]-cx)*t,py=cy+(v[1]-cy)*t;
+        ctx.globalAlpha=.35;ctx.fillStyle=k%2?'#e4e8ee':'#7d8794';
+        ctx.beginPath();ctx.arc(px,py,.7+hash01(seed+k)*.8,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+    }else if(shape.material==='glass'){
+      // Inner reflection along the first edge, inset toward the centre.
+      const [a,b]=vs,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      const dx=cx-mx,dy=cy-my,dl=Math.hypot(dx,dy)||1;
+      const ox=dx/dl*2.2,oy=dy/dl*2.2;
+      ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle='#eaffff';ctx.lineWidth=.8;
+      ctx.beginPath();ctx.moveTo(a[0]+ox,a[1]+oy);ctx.lineTo(b[0]+ox,b[1]+oy);
+      ctx.stroke();ctx.restore();
+    }
+  }
   ctx.strokeStyle=active?(age<7?'#f2feff':'#10202a'):tone;
   ctx.lineWidth=(active?1.15:1.7)*(fine?.8:1);ctx.stroke(shape.face);
   if(active){

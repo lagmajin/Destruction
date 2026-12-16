@@ -339,6 +339,37 @@ class Scene:
             if material == "glass":
                 # Translucent glass blends toward the background in RGB.
                 color = mix(INK, color, 0.78 - 0.05 * min(generation, 2))
+            cx = sum(p[0] for p in pts) / len(pts)
+            cy = sum(p[1] for p in pts) / len(pts)
+            if material == "concrete":
+                # Pits inside the shard: centroid-to-vertex points stay inside.
+                rng = random.Random(i * 53 + 7)
+                for k in range(3):
+                    v = pts[(k * 5 + 2) % len(pts)]
+                    t = 0.32 + rng.uniform(0, 0.3)
+                    px = cx + (v[0] - cx) * t
+                    py = cy + (v[1] - cy) * t
+                    r = (0.7 + rng.uniform(0, 0.8)) * s
+                    d.ellipse(
+                        (px - r, py - r, px + r, py + r),
+                        fill=mix(
+                            INK,
+                            (228, 232, 238) if k % 2 else (125, 135, 148),
+                            0.35,
+                        ),
+                    )
+            elif material == "glass":
+                # Inner reflection along the first edge, inset toward the centre.
+                a, b = pts[0], pts[1]
+                mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                dx, dy = cx - mx, cy - my
+                length = math.hypot(dx, dy) or 1
+                ox, oy = dx / length * 2.2 * s, dy / length * 2.2 * s
+                d.line(
+                    (a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy),
+                    mix(INK, (234, 255, 255), 0.5),
+                    max(1, round(s)),
+                )
             # A newly separated cell flashes with the amplitude that broke it;
             # split children use the ratio of their split.
             strength = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
