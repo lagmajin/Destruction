@@ -365,11 +365,36 @@ class Scene:
                 # line is equivalent here and much faster when supersampled.
                 d.polygon(pts, color)
                 d.line(pts + [pts[0]], "#071422", s)
-            d.line(
-                pts[:2],
-                mix(self.edge_rgb, (255, 255, 255), 0.25 * heat),
-                max(1, round((2 - 0.6 * heat + 2 * flash) * s)),
-            )
+            # Each material gets its own rim: glass a bright thin edge, wood a
+            # dark warm outline, concrete a pale grey one.
+            if material == "wood":
+                d.line(
+                    pts + [pts[0]],
+                    "#6b3a1e",
+                    max(1, round((1.6 - 0.3 * heat + 2 * flash) * s)),
+                )
+                d.line(
+                    pts[:2],
+                    mix(self.edge_rgb, (255, 214, 150), 0.2),
+                    max(1, round(s)),
+                )
+            elif material == "concrete":
+                d.line(
+                    pts + [pts[0]],
+                    mix((201, 208, 216), (255, 255, 255), 0.2 * heat),
+                    max(1, round((1.8 - 0.3 * heat + 2 * flash) * s)),
+                )
+            else:
+                d.line(
+                    pts[:2],
+                    mix((234, 255, 255), (255, 255, 255), 0.3 * heat),
+                    max(1, round((1.2 - 0.3 * heat + 2 * flash) * s)),
+                )
+                d.line(
+                    pts + [pts[0]],
+                    mix(INK, (234, 255, 255), 0.45),
+                    max(1, round(s)),
+                )
             if age < 10:
                 d.line(
                     pts + [pts[0]], "#fff9e7", max(1, round((1 + 2 * flash) * s))
