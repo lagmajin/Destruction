@@ -19,6 +19,14 @@ def check(page, url, bundle, folder):
     page.wait_for_function("data && data.events.length>0")
     assert page.evaluate("data.amplitudes.length===data.polys.length && Math.max(...data.amplitudes)>0")
     assert page.evaluate("""()=>{
+      seek(data.contact+55);draw();
+      const on=ctx.canvas.toDataURL();
+      $('stress').click();
+      const off=ctx.canvas.toDataURL();
+      $('stress').click();
+      return on!==off && ctx.canvas.toDataURL()===on;
+    }""")
+    assert page.evaluate("""()=>{
       seek(0);
       const canvas=ctx.canvas;
       if(particles.some(p=>p.start<data.contact))return false;

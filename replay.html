@@ -608,6 +608,8 @@ rebuild();peak();requestAnimationFrame(animate);
 <button id="toFloor" title="次の床での破砕へ">床 <b id="floorCount">0</b> ›</button>
 <button id="compare" title="現在の時刻で二次破砕の有無を切り替えます">同時刻で比較</button>
 <label><input id="rings" type="checkbox" checked>衝突点を表示</label>
+<label><input id="stress" type="checkbox" checked>応力場</label>
+<span id="stressLegend" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#a1b1c5"><span>弱</span><span style="width:72px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(200 90% 56%),hsl(120 90% 65%),hsl(40 90% 74%))"></span><span>強</span></span>
 <output id="details" style="width:100%;color:#bdcddd;font-variant-numeric:tabular-nums" hidden></output>
 </div>
 <div class="controls">
@@ -956,13 +958,14 @@ function paintPieces(run,frame,count){
   const next=run.frames[index+1];
   const alpha=next?(tick-frame[0])/(next[0]-frame[0]):0;
   const peakAmp=Math.max(1e-6,...(run.amplitudes||[0]));
+  const stressOn=$('stress').checked;
   for(let i=0;i<roots.length;i++){
     const root=roots[i];
     if(tick>=ends.get(i))continue;
     const j=root.slot;
     if(j===-1 || j>=count){
       const [x,y]=run.centers[i];
-      const heat=Math.min(1,(run.amplitudes?.[i]||0)/peakAmp);
+      const heat=stressOn?Math.min(1,(run.amplitudes?.[i]||0)/peakAmp):0;
       paintPiece(root,x,y,0,0,false,0,heat);
       continue;
     }
@@ -1064,6 +1067,10 @@ let focalPoint=null, selection=null;
 $('toPair').onclick=()=>inspectSplit('pair');
 $('toFloor').onclick=()=>inspectSplit('floor');
 $('rings').onchange=draw;
+$('stress').onchange=()=>{
+  $('stressLegend').style.opacity=$('stress').checked?1:.35;
+  draw();
+};
 
 function paintBall(x,y,alpha=1,radius=48){
   const grad=ctx.createRadialGradient(x-16,y-18,0,x,y,radius);
