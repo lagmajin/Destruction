@@ -10,6 +10,6 @@
 ## 開発の入口
 
 - `replay.html` は約13MBの生成物です。調査・編集・全文検索から除外し、元の `lab.html` と `lettering.html` を参照してください。配布版の更新は `python lab.py --bundle replay.html` で行います。
-- 文字破砕は `lettering.html` 単体で動きます。現在は演出用の軌道で、文字片同士の剛体衝突は未実装です。
+- 文字破砕は `lettering.html` 単体で動きます。文字片同士と床との剛体衝突は `lettering.html` 内で120フレーム分を事前計算し、設定で従来の演出軌道にも切り替えられます。
 - 物理は `impact.py`、板の亀裂は `fracture.py`、二次破砕は `secondary.py`、球のひびは `ball_damage.py` にあります。
 - Python 3.12 で `python -m pip install -r requirements.txt`、`python lab.py` で起動、`python -m unittest -q` で検証できます。ブラウザ確認手順は README.md を参照してください。

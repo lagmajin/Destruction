@@ -1,6 +1,7 @@
 """Voronoi panel and a shortest-path approximation to a fracture front."""
 
 import heapq
+import math
 import random
 from dataclasses import dataclass
 from functools import lru_cache
@@ -26,6 +27,11 @@ MATERIALS = {
     "wood": Material(555, 220, 2100, 0.00036, 0.30, 0.73, 4, 55, 16),
     "concrete": Material(605, 175, 1500, 0.0011, 0.18, 0.85, 1.15, 86, 30),
 }
+
+# Fraction of a wave's amplitude that survives crossing one seam, and the
+# amplitude below which the front is considered arrested.
+WAVE_TRANSMISSION = 0.96
+ARREST = 0.05
 
 
 def cells(seed=7, material="glass", x=640):
@@ -104,6 +110,9 @@ class Panel:
                     self.neighbors[j].append(i)
                 else:
                     edges[key] = i
+        self.shared = {
+            (min(i, j), max(i, j)): key for key, (i, j) in self.seams.items()
+        }
 
     def distances(self, contact, *, root=None, exclude=()):
         """Least travel cost through connected cells, with wood grain bias."""
@@ -128,6 +137,46 @@ class Panel:
                     heapq.heappush(queue, (cost, j))
         return costs
 
+    def wave(self, contact, ratio, *, root=None, exclude=(), parents=None):
+        """Stress-wave amplitude reaching each cell from one impact.
+
+        The front walks least-cost paths through seams. Crossing a seam
+        costs transmission loss, and the amplitude damps geometrically
+        with travel distance; the front arrests once it is negligible.
+        Cells with amplitude >= 1 separate, and weaker arrivals deposit
+        partial damage that a later wave can complete.
+        """
+        if root is None:
+            root = min(
+                range(len(self.polys)),
+                key=lambda i: self.centers[i].get_distance(contact),
+            )
+        # Higher impact ratios keep the wave above the toughness farther.
+        decay = max(self.spec.reach, 1.0) * (1 + max(ratio, 0))
+        costs = {root: 0.0}
+        amps = {root: ratio}
+        queue = [(0.0, root)]
+        while queue:
+            d, i = heapq.heappop(queue)
+            if d > costs[i]:
+                continue
+            for j in self.neighbors[i]:
+                if j in exclude:
+                    continue
+                delta = self.centers[i] - self.centers[j]
+                step = V(delta.x, delta.y * self.spec.grain**0.65).length
+                cost = d + step
+                amp = amps[i] * WAVE_TRANSMISSION * math.exp(-step / decay)
+                if amp < ARREST:
+                    continue
+                if cost < costs.get(j, float("inf")):
+                    costs[j] = cost
+                    amps[j] = amp
+                    if parents is not None:
+                        parents[j] = i
+                    heapq.heappush(queue, (cost, j))
+        return {i: (costs[i], amps[i]) for i in costs}
+
     def unsupported(self, detached):
         held = self.supports - detached
         stack = list(held)
@@ -139,58 +188,21 @@ class Panel:
         return set(range(len(self.polys))) - held - detached
 
     def cracks(self, x, ratio, tick, hz):
-        """Incipient cracks along a tree of seams. They can arrest before separation."""
+        """Incipient cracks along the wave front. They can arrest before separation."""
         if ratio < 0.82:
             return []
-        graph = {}
-        for a, b in self.seams:
-            if a == b:
+        parents = {}
+        field = self.wave(V(x, 306), ratio, parents=parents)
+
+        def arrival(i):
+            return tick + field[i][0] * hz / (self.spec.wave * 2.8)
+
+        out = []
+        for j, i in parents.items():
+            if field[j][1] < .5:
                 continue
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            length = V(dx, dy * self.spec.grain**0.65).length
-            graph.setdefault(a, []).append((b, length))
-            graph.setdefault(b, []).append((a, length))
-        root = min(graph, key=lambda a: V(*a).get_distance((x, 306)))
-        budget = 45 + self.spec.reach * (ratio - 0.82)
-        costs = {root: 0.0}
-        queue = [(0.0, root)]
-        parent = {}
-        while queue:
-            d, a = heapq.heappop(queue)
-            if d > costs[a]:
+            key = self.shared.get((min(i, j), max(i, j)))
+            if key is None:
                 continue
-            for b, length in graph[a]:
-                cost = d + length
-                if cost <= budget and cost < costs.get(b, float("inf")):
-                    costs[b] = cost
-                    parent[b] = a
-                    heapq.heappush(queue, (cost, b))
-
-        # Trace the furthest tips in angular sectors back to the impact.
-        import math
-
-        tips = {}
-        for b in parent:
-            angle = math.atan2(b[1] - root[1], b[0] - root[0])
-            sector = round(angle * 8 / math.pi)
-            if costs[b] > costs.get(tips.get(sector), 0):
-                tips[sector] = b
-        selected = set()
-        for b in tips.values():
-            while b in parent and b not in selected:
-                selected.add(b)
-                b = parent[b]
-
-        def arrival(a):
-            return tick + costs[a] * hz / (self.spec.wave * 2.8)
-
-        return sorted(
-            (
-                arrival(parent[b]),
-                arrival(b),
-                parent[b],
-                b,
-                *self.seams[tuple(sorted((parent[b], b)))],
-            )
-            for b in selected
-        )
+            out.append((arrival(i), arrival(j), *key, i, j))
+        return sorted(out)

@@ -4,6 +4,41 @@ import math
 from dataclasses import dataclass
 
 import pymunk as pm
+
+# Air density scale in the pixel/second units used by this demo. Fragments are
+# treated as flat plates; the drag coefficient of a plate normal to the flow is
+# about 1.2. The factor is small because the simulated "air" is scaled down so
+# that drag is visible without dominating the short fall times.
+AIR_DENSITY = 1.0e-5
+
+
+def _drag(body, gravity, damping, dt):
+    """Velocity integrator with quadratic aerodynamic drag.
+
+    Translational drag:  m dv/dt = -1/2 rho C_d A |v| v
+                       -> a = -k v |v|,  k = rho C_d A / (2 m) = rho C_d/(2 rho_body)
+    Rotational drag:     I domega/dt = -1/2 rho C_d,rot A r^2 omega |omega|
+                       -> alpha = -k_rot omega |omega|, with k_rot = k * r_g
+    where r_g = sqrt(I/m) is the radius of gyration.
+    """
+    body.velocity += gravity * dt
+    v = body.velocity
+    speed = v.length
+    if speed > 1e-9:
+        factor = 1.0 - body.drag_k * speed * dt
+        if factor < 0:
+            factor = 0.0
+        body.velocity = v * factor
+    w = body.angular_velocity
+    if abs(w) > 1e-9:
+        factor = 1.0 - body.drag_rot * abs(w) * dt
+        if factor < 0:
+            factor = 0.0
+        body.angular_velocity = w * factor
+    body.velocity *= damping
+    body.angular_velocity *= damping
+
+
 from pymunk import Vec2d as V
 
 from playback import pose
@@ -94,9 +129,10 @@ def cut(piece, hit):
 class Secondary:
     """Collect new approaches during a step, then replace parents after solving."""
 
-    def __init__(self, space, *, limit=MAX_SPLITS):
+    def __init__(self, space, *, limit=MAX_SPLITS, drag=0.0):
         self.space = space
         self.limit = limit
+        self.drag = drag
         self.live = {}
         self.pending = {}
         self.splits = []
@@ -119,6 +155,15 @@ class Secondary:
         shape.collision_type = (
             CHIP if generation < MAX_DEPTH and shape.area >= 2 * MIN_AREA else FINES
         )
+        body = shape.body
+        if self.drag:
+            # Quadratic air drag (flat-plate model). k = rho_air * C_d / (2 * rho_body)
+            # so the deceleration is independent of fragment size.
+            density = shape.density if shape.density > 0 else 0.001
+            body.drag_k = self.drag * 1.2 / (2 * density)
+            radius_gyration = math.sqrt(max(body.moment / body.mass, 1e-9)) if body.mass > 0 else 1.0
+            body.drag_rot = body.drag_k * radius_gyration
+            body.velocity_func = _drag
         return piece
 
     def _impact(self, arbiter, space, data):

@@ -33,54 +33,84 @@ def sphere():
 
 
 class Scene:
-    def __init__(self, sim):
+    def __init__(self, sim, ss=1):
+        # ss>1 renders at supersampled size for antialiased edges; callers
+        # downscale with LANCZOS. The default keeps the 1280x720 contract.
+        if ss < 1:
+            raise ValueError("supersampling factor must be positive")
         self.sim = sim
+        self.ss = ss
         self.ball = sphere()
+        self.ball_img = (
+            self.ball
+            if ss == 1
+            else self.ball.resize((98 * ss, 98 * ss), Image.Resampling.LANCZOS)
+        )
         self.color, self.edge = PALETTE[sim.material]
-        self.base = Image.new("RGB", (1280, 720), "#0a1220")
+        self.base = Image.new("RGB", (1280 * ss, 720 * ss), "#0a1220")
         d = ImageDraw.Draw(self.base)
         for y in range(2, 642, 40):
             for x in range(0, 1280, 40):
-                d.ellipse((x - 1, y - 1, x + 1, y + 1), "#223245")
+                d.ellipse(((x - 1) * ss, (y - 1) * ss, (x + 1) * ss, (y + 1) * ss), "#223245")
         for x, y, r, b in sim.blocks:
-            d.rectangle((x, y, r, b), "#1d2c40")
-            d.rectangle((x, y, r, y + 3), "#546982")
-            for i in range(x + 8, r, 16):
-                d.line((i, y + 18, i + 8, y + 10), "#45566c", 3)
+            d.rectangle((x * ss, y * ss, r * ss, b * ss), "#1d2c40")
+            d.rectangle((x * ss, y * ss, r * ss, (y + 3) * ss), "#546982")
+            for i in range((x + 8) * ss, r * ss, 16 * ss):
+                d.line(
+                    (i, (y + 18) * ss, i + 8 * ss, (y + 10) * ss),
+                    "#45566c",
+                    max(1, round(3 * ss)),
+                )
         self.local = [p.get_vertices() for p in sim.parts]
 
     def frame(self):
         sim = self.sim
+        s = self.ss
         img = self.base.copy()
         d = ImageDraw.Draw(img)
         for i, shape in enumerate(sim.parts):
             if i not in sim.detached:
-                d.polygon(sim.panel.polys[i], self.color)
+                d.polygon(
+                    [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]], self.color
+                )
         for born, i, shape, _ in visible_fragments(sim):
             vertices = self.local[i] if i < len(self.local) else shape.get_vertices()
-            pts = [tuple(shape.body.local_to_world(v)) for v in vertices]
+            pts = [
+                (p[0] * s, p[1] * s)
+                for p in (tuple(shape.body.local_to_world(v)) for v in vertices)
+            ]
             shade = (i * 17) % 53 - 25
             color = tuple(c + shade for c in self.color)
             age = sim.tick - born
-            d.polygon(pts, color, "#071422")
-            d.line(pts[:2], self.edge, 2)
+            if s == 1:
+                d.polygon(pts, color, "#071422")
+            else:
+                # Wide polygon outlines take a slow path in Pillow; a closed
+                # line is equivalent here and much faster when supersampled.
+                d.polygon(pts, color)
+                d.line(pts + [pts[0]], "#071422", s)
+            d.line(pts[:2], self.edge, 2 * s)
             if age < 10:
-                d.line(pts + [pts[0]], "#fff9e7", 2)
+                d.line(pts + [pts[0]], "#fff9e7", 2 * s)
             if sim.material == "wood":
                 a, b = max(
                     ((a, b) for a in pts for b in pts),
                     key=lambda pair: sum((v - w) ** 2 for v, w in zip(*pair)),
                 )
-                d.line((a, b), "#92502c", 1)
+                d.line((a, b), "#92502c", s)
         if not sim.broken:
-            d.rectangle((224, 306, 1056, 374), outline=self.edge, width=3)
+            d.rectangle(
+                (224 * s, 306 * s, 1056 * s, 374 * s), outline=self.edge, width=3 * s
+            )
         for start, end, a, b, i, j in sim.cracks:
             if sim.tick <= start or i in sim.detached or j in sim.detached:
                 continue
             fraction = min(1, (sim.tick - start) / (end - start))
             tip = tuple(u + (v - u) * fraction for u, v in zip(a, b))
-            d.line((a, tip), "#08182c", 3)
-            d.line((a, tip), self.edge, 1)
+            d.line(
+                ((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s)), "#08182c", 3 * s
+            )
+            d.line(((a[0] * s, a[1] * s), (tip[0] * s, tip[1] * s)), self.edge, s)
         if isinstance(sim, Domino):
             w, h = sim.size
             corners = [
@@ -90,19 +120,29 @@ class Scene:
                 (-w / 2, h / 2),
             ]
             for i, tile in enumerate(sim.tiles):
-                d.polygon(
-                    [tuple(tile.local_to_world(c)) for c in corners],
-                    "#bdff72" if i % 2 == 0 else "#e8f6d7",
-                    "#28404b",
-                )
+                tile_pts = [
+                    (p[0] * s, p[1] * s)
+                    for p in (tuple(tile.local_to_world(c)) for c in corners)
+                ]
+                tile_fill = "#bdff72" if i % 2 == 0 else "#e8f6d7"
+                if s == 1:
+                    d.polygon(tile_pts, tile_fill, "#28404b")
+                else:
+                    d.polygon(tile_pts, tile_fill)
+                    d.line(tile_pts + [tile_pts[0]], "#28404b", s)
                 d.line(
-                    [tuple(tile.local_to_world((x, -26))) for x in (-w / 2, w / 2)],
+                    [
+                        (p[0] * s, p[1] * s)
+                        for p in (
+                            tuple(tile.local_to_world((x, -26))) for x in (-w / 2, w / 2)
+                        )
+                    ],
                     "#23746b",
-                    4,
+                    4 * s,
                 )
         x, y = sim.ball.position
-        img.paste(self.ball, (round(x) - 49, round(y) - 49), self.ball)
-        sim.surface.paint(d, sim, x, y)
+        img.paste(self.ball_img, (round(x) * s - 49 * s, round(y) * s - 49 * s), self.ball_img)
+        sim.surface.paint(d, sim, x * s, y * s, scale=s)
         return img
 
 
@@ -152,15 +192,20 @@ def movie(path, scenes):
                 img = scene.frame()
                 top = row * 360
                 if multi:
+                    ss = scene.ss
                     frame.paste(
-                        img.crop((100, 18, 1180, 678)).resize(
+                        img.crop((100 * ss, 18 * ss, 1180 * ss, 678 * ss)).resize(
                             (576, 352), Image.Resampling.LANCZOS
                         ),
                         (350, top + 4),
                     )
                     d.line((40, top, 1240, top), "#304258")
                 else:
-                    frame.paste(img)
+                    frame.paste(
+                        img
+                        if scene.ss == 1
+                        else img.resize((1280, 720), Image.Resampling.LANCZOS)
+                    )
                 y = top + 130 if multi else 42
                 label_x = 802 if domino else 48
                 label = (
@@ -218,11 +263,19 @@ if __name__ == "__main__":
     parser.add_argument(
         "--domino", action="store_true", help="fixed glass domino scene"
     )
+    parser.add_argument(
+        "--ss",
+        type=int,
+        default=2,
+        help="supersampling factor for antialiased movie frames (default 2)",
+    )
     args = parser.parse_args()
+    if args.ss < 1:
+        parser.error("--ss must be positive")
     if args.domino:
         if args.compare:
             parser.error("choose either domino or compare")
-        movie(args.out, [Scene(Domino())])
+        movie(args.out, [Scene(Domino(), ss=args.ss)])
         raise SystemExit(0)
     runs = [(args.material, args.mass)]
     if args.compare == "mass":
@@ -231,5 +284,8 @@ if __name__ == "__main__":
         runs = [(m, args.mass) for m in MATERIALS]
     movie(
         args.out,
-        [Scene(Impact(args.seed, material=m, mass=w, x=args.x)) for m, w in runs],
+        [
+            Scene(Impact(args.seed, material=m, mass=w, x=args.x), ss=args.ss)
+            for m, w in runs
+        ],
     )

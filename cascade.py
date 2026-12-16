@@ -86,6 +86,7 @@ class Cascade(Impact):
         velocity=0,
         resilience=0.45,
         secondary=True,
+        drag=0.0,
     ):
         if not 2 <= len(materials) <= 4 or not 0.1 <= resilience <= 2:
             raise ValueError("expected 2–4 panels and resilience in [0.1,2]")
@@ -96,6 +97,7 @@ class Cascade(Impact):
             mass=mass,
             velocity=velocity,
             secondary=secondary,
+            drag=drag,
         )
         if self.secondary:
             # Extra panels have independent supplies of breakable material.

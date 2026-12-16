@@ -25,6 +25,7 @@ class Impact:
         velocity=0,
         drops=1,
         secondary=True,
+        drag=0.0,
     ):
         if not 300 <= x <= 980 or not 1 <= mass <= 120 or not 0 <= velocity <= 800:
             raise ValueError("x, mass or velocity outside supported range")
@@ -47,8 +48,9 @@ class Impact:
         self.cracks = []
         self.detached = set()
         self.schedule = {}
+        self.rupture = {}
         self.space = s = pm.Space()
-        self.secondary = Secondary(s) if secondary else None
+        self.secondary = Secondary(s, drag=drag) if secondary else None
         if self.secondary:
             self.secondary.reserve(len(self.panel.polys))
         s.gravity = (0, 1250)
@@ -107,13 +109,26 @@ class Impact:
             self.damage = min(0.95, self.damage + 0.125 * energy**2)
             return
         self.broken = True
-        reach = self.spec.reach * (ratio - 1)
-        for i, cost in self.panel.distances(
-            pm.Vec2d(self.ball.position.x, 306)
-        ).items():
-            if cost <= reach:
-                delay = math.ceil(max(0, cost - 53) * HZ / self.spec.wave)
+        self._deposit(
+            self.panel.wave(pm.Vec2d(self.ball.position.x, 306), ratio), 53
+        )
+
+    def _deposit(self, field, delay_ref):
+        """Store one wave's amplitude per cell and schedule finished cells.
+
+        A cell separates once its accumulated amplitude reaches 1. Only
+        arrivals within a factor two of that strength are stored, so weak
+        elastic waves leave no lasting damage.
+        """
+        for i, (cost, amp) in field.items():
+            if i in self.detached:
+                continue
+            held = self.rupture.get(i, 0.0)
+            if held + amp >= 1:
+                delay = math.ceil(max(0, cost - delay_ref) * HZ / self.spec.wave)
                 self.schedule.setdefault(self.tick + delay, []).append(i)
+            # Only arrivals near the local strength leave lasting damage.
+            self.rupture[i] = held + max(0.0, amp - .5)
 
     def _check_return(self):
         """Rearm only after the ball has cleared all still-bonded cells."""
@@ -172,13 +187,9 @@ class Impact:
         if total < 1:
             return
         self.broken = True
-        reach = self.spec.reach * (total - 1)
-        for j, cost in self.panel.distances(
-            point, root=i, exclude=self.detached
-        ).items():
-            if cost <= reach:
-                delay = math.ceil(cost * HZ / self.spec.wave)
-                self.schedule.setdefault(self.tick + delay, []).append(j)
+        # The rebound drives the same stress wave as the first hit, so it
+        # completes cells that earlier arrivals left partially damaged.
+        self._deposit(self.panel.wave(point, total, root=i, exclude=self.detached), 0)
 
     def _release(self, indices, cause):
         for i in indices:
