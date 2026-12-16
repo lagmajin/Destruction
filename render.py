@@ -24,6 +24,25 @@ def mix(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
+def hsl(h, s, l):
+    """HSL to RGB, matching the browser's hue-200-to-40 stress ramp."""
+    h %= 360
+    s, l = s / 100, l / 100
+    c = (1 - abs(2 * l - 1)) * s
+    x = c * (1 - abs(h / 60 % 2 - 1))
+    m = l - c / 2
+    sector = int(h // 60) % 6
+    r, g, b = (
+        (c, x, 0),
+        (x, c, 0),
+        (0, c, x),
+        (0, x, c),
+        (x, 0, c),
+        (c, 0, x),
+    )[sector]
+    return tuple(round((v + m) * 255) for v in (r, g, b))
+
+
 def font(size):
     # Linux keeps DejaVu installed; Windows ships Consolas.
     for path in ("DejaVuSansMono.ttf", "C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/arial.ttf"):
@@ -181,6 +200,32 @@ class Scene:
             )
 
     @staticmethod
+    def _stress_legend(d, s):
+        """Small weak-to-strong ramp above the panel, matching the browser."""
+        x, y, width, height = 892, 282, 120, 8
+        for k in range(width):
+            heat = k / (width - 1)
+            d.line(
+                ((x + k) * s, y * s, (x + k) * s, (y + height) * s),
+                fill=hsl(200 - 160 * heat, 90, 56 + 18 * heat),
+            )
+        small = font(max(1, round(12 * s)))
+        d.text(
+            (x * s - 6 * s, (y + height / 2) * s),
+            "WEAK",
+            font=small,
+            fill="#8ca6c0",
+            anchor="rm",
+        )
+        d.text(
+            ((x + width) * s + 6 * s, (y + height / 2) * s),
+            "STRONG",
+            font=small,
+            fill="#8ca6c0",
+            anchor="lm",
+        )
+
+    @staticmethod
     def _domino_contact(d, s, tile, heat, i, tick):
         """Sparks at a turning tile's top edge and dust at its base."""
         rng = random.Random(i * 131 + tick // 5)
@@ -220,13 +265,15 @@ class Scene:
             if i not in sim.detached:
                 heat = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
                 colour = (
-                    mix(self.color, (255, 138, 80), 0.35 * heat)
+                    mix(self.color, hsl(200 - 160 * heat, 90, 56 + 18 * heat), 0.3 * heat)
                     if heat
                     else self.color
                 )
                 d.polygon(
                     [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]], colour
                 )
+        if peak:
+            self._stress_legend(d, s)
         for born, i, shape, _ in visible_fragments(sim):
             vertices = self.local[i] if i < len(self.local) else shape.get_vertices()
             pts = [
