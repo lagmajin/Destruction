@@ -2,6 +2,7 @@
 
 import argparse
 import math
+import random
 import subprocess
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
@@ -192,6 +193,22 @@ class Scene:
                         ),
                         burst,
                         s,
+                    )
+        if sim.secondary:
+            # Fast floor contacts raise a short-lived dust puff.
+            for t, ident, _, point, _ in sim.secondary.landings:
+                age = sim.tick - t
+                if not 0 <= age < 24:
+                    continue
+                k = age / 24
+                rng = random.Random(t * 31 + ident)
+                for _ in range(7):
+                    px = point[0] + rng.uniform(-18, 18) * (0.4 + k)
+                    py = point[1] - rng.uniform(2, 18) * (0.4 + k)
+                    radius = (1.6 + rng.uniform(0, 2)) * (1 + 1.5 * k) * s
+                    d.ellipse(
+                        (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
+                        fill=mix(INK, (196, 188, 170), (1 - k) * 0.7),
                     )
         if isinstance(sim, Domino):
             w, h = sim.size

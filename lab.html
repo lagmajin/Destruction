@@ -502,6 +502,9 @@ function drawBallCracks(run,x,y,w){
         const [u,v]=line[j-1],t=Math.min(1,age-j+1);
         path.lineTo(u+t*(line[j][0]-u),v+t*(line[j][1]-v));
       }
+      // Warm halo under the core so the crack reads as a glowing fracture.
+      ctx.save();ctx.globalAlpha=.3;ctx.strokeStyle='#ffb35c';
+      ctx.lineWidth=(i?.8:1.35)*3.2;ctx.stroke(path);ctx.restore();
       ctx.save();ctx.translate(.85,.25);
       ctx.strokeStyle='#ffd391';ctx.lineWidth=i?.8:1.35;ctx.stroke(path);ctx.restore();
       ctx.strokeStyle=i?'#752c20':'#471d1b';ctx.lineWidth=i?1.05:1.85;ctx.stroke(path);

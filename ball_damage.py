@@ -84,6 +84,12 @@ class BallDamage:
                 pts = [complex(a, b) * rot for a, b in line[:n]]
                 if len(pts) < 2:
                     continue
+                # Warm halo first: a wide, dimmer line under the bright core.
+                draw.line(
+                    [(x + p.real, y + p.imag) for p in pts],
+                    "#a55a2c",
+                    max(1, round(scale * (3.2 if i == 0 else 2.0))),
+                )
                 draw.line(
                     [(x + p.real + scale, y + p.imag) for p in pts],
                     "#ffcc83",
