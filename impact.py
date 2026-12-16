@@ -105,13 +105,15 @@ class Impact:
         for crack in self.panel.cracks(self.ball.position.x, ratio, self.tick, HZ):
             if crack[2:4] not in old:
                 self.cracks.append(crack)
-        if ratio < 1:
-            self.damage = min(0.95, self.damage + 0.125 * energy**2)
-            return
-        self.broken = True
+        # Even a wave that cannot separate a cell on its own deposits the
+        # part of its amplitude near the local strength.
         self._deposit(
             self.panel.wave(pm.Vec2d(self.ball.position.x, 306), ratio), 53
         )
+        if ratio < 1:
+            self.damage = min(0.95, self.damage + 0.125 * energy**2)
+        else:
+            self.broken = True
 
     def _deposit(self, field, delay_ref):
         """Store one wave's amplitude per cell and schedule finished cells.
