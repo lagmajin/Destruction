@@ -29,6 +29,12 @@ MATERIAL_SPARK = {
     "wood": (236, 169, 94),
     "concrete": (208, 198, 182),
 }
+# Ring colours, matching the material edge palette in lab.html.
+MATERIAL_EDGE = {
+    "glass": "#adf6ff",
+    "wood": "#ffd294",
+    "concrete": "#d5dce3",
+}
 
 
 def mix(a, b, t):
@@ -493,10 +499,10 @@ class Scene:
                     fill="#eaffff",
                 )
         flashes = [
-            (h["tick"], sim.origin[0], 306, "#ffd18a", True) for h in sim.hits
+            (h["tick"], sim.origin[0], 306, "#ffd18a", True, False) for h in sim.hits
         ]
         flashes += [
-            (r["tick"], r["x"], r["y"], "#ffb46b", True) for r in sim.returns
+            (r["tick"], r["x"], r["y"], "#ffb46b", True, False) for r in sim.returns
         ]
         if sim.secondary:
             flashes += [
@@ -504,22 +510,33 @@ class Scene:
                     split["tick"],
                     split["point"][0],
                     split["point"][1],
-                    "#ffad66" if split["kind"] == "pair" else "#c4ff85",
+                    MATERIAL_EDGE.get(self._split_material(split), "#c4ff85"),
                     False,
+                    split["kind"] == "floor",
                 )
                 for split in sim.secondary.splits
             ]
-        for t, x, y, color, spark in flashes:
+        for t, x, y, color, spark, dashed in flashes:
             age = sim.tick - t
             if not 0 <= age < 28:
                 continue
             k = age / 28
             radius = (8 + age * 4.2) * s
-            d.ellipse(
-                (x * s - radius, y * s - radius, x * s + radius, y * s + radius),
-                outline=mix(INK, ImageColor.getrgb(color), 1 - k),
-                width=max(1, round((2.2 - k * 1.5) * s)),
-            )
+            box = (x * s - radius, y * s - radius, x * s + radius, y * s + radius)
+            shade = mix(INK, ImageColor.getrgb(color), 1 - k)
+            width = max(1, round((2.2 - k * 1.5) * s))
+            if dashed:
+                # Floor contacts keep the browser's dashed ring.
+                for start in range(0, 360, 60):
+                    d.arc(
+                        box,
+                        start + age * 2,
+                        start + 32 + age * 2,
+                        fill=shade,
+                        width=width,
+                    )
+            else:
+                d.ellipse(box, outline=shade, width=width)
             if age < 6:
                 core = 3.5 * s
                 d.ellipse(
