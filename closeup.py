@@ -75,13 +75,15 @@ def frame(sim, time, chapter, text, zoom, rate):
                 mix(panel_fill, (255, 255, 255), 0.3),
             )
             d.polygon(cell, panel_fill, panel_rim, 1)
+    crack_edge = ImageColor.getrgb(MATERIALS[sim.material][2])
+    crack_ink = mix(INK_RGB, crack_edge, 0.35)
     for start, end, a, b, i, j in sim.cracks:
         if time <= start or i in sim.detached or j in sim.detached:
             continue
         t = min(1, (time - start) / (end - start))
         tip = project(tuple(u + t * (v - u) for u, v in zip(a, b)))
-        d.line((project(a), tip), "#104568", max(2, int(scale * 1.8)))
-        d.line((project(a), tip), "#c6ffff", max(1, int(scale * 0.6)))
+        d.line((project(a), tip), crack_ink, max(2, int(scale * 1.8)))
+        d.line((project(a), tip), crack_edge, max(1, int(scale * 0.6)))
         if t < 1:
             u, v = tip
             d.ellipse((u - 4, v - 4, u + 4, v + 4), "white")
