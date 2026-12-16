@@ -195,7 +195,10 @@ class Panel:
         field = self.wave(V(x, 306), ratio, parents=parents)
 
         def arrival(i):
-            return tick + field[i][0] * hz / (self.spec.wave * 2.8)
+            # Crack speed follows the remaining stress, up to the material's
+            # wave speed, so tips slow down as they approach arrest.
+            speed = self.spec.wave * min(1.0, max(.2, field[i][1]))
+            return tick + field[i][0] * hz / (speed * 2.8)
 
         out = []
         for j, i in parents.items():
