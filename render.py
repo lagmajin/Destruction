@@ -18,6 +18,17 @@ PALETTE = {
     "concrete": ((141, 151, 166), "#e3e7f1"),
 }
 INK = ImageColor.getrgb("#0a1220")
+SPARK_ACCENTS = (
+    (255, 224, 150),
+    (255, 150, 190),
+    (150, 230, 255),
+    (205, 165, 255),
+)
+MATERIAL_SPARK = {
+    "glass": (167, 232, 255),
+    "wood": (236, 169, 94),
+    "concrete": (208, 198, 182),
+}
 
 
 def mix(a, b, t):
@@ -142,12 +153,10 @@ class Scene:
     @staticmethod
     def _spark(d, point, material, age, ident, s):
         rng = random.Random(ident * 977 + 31)
-        base = {"glass": (210, 251, 255), "wood": (255, 198, 136)}.get(
-            material, (230, 217, 197)
-        )
+        base = MATERIAL_SPARK.get(material, MATERIAL_SPARK["concrete"])
         fade = 1 - age / 9
         for k in range(5):
-            accent = ((255, 224, 150), (255, 150, 190), (150, 230, 255), (205, 165, 255))[k % 4]
+            accent = SPARK_ACCENTS[k % 4]
             colour = mix(base, accent, 0.35)
             angle = rng.uniform(0, 2 * math.pi)
             inner = 2 + age * 2.4
@@ -224,6 +233,29 @@ class Scene:
             fill="#8ca6c0",
             anchor="lm",
         )
+
+    @staticmethod
+    def _impact_sparks(d, x, y, material, age, ident, s):
+        """Material-tinted sparks at the ball's hit and rebounds."""
+        base = MATERIAL_SPARK.get(material, MATERIAL_SPARK["concrete"])
+        rng = random.Random(ident * 977 + 31)
+        fade = 1 - age / 10
+        for k in range(5):
+            accent = SPARK_ACCENTS[k % 4]
+            colour = mix(base, accent, 0.35)
+            angle = rng.uniform(0, 2 * math.pi)
+            inner = 4 + age * 2.4
+            outer = inner + 5 + 6 * fade
+            d.line(
+                (
+                    (x + math.cos(angle) * inner) * s,
+                    (y + math.sin(angle) * inner) * s,
+                    (x + math.cos(angle) * outer) * s,
+                    (y + math.sin(angle) * outer) * s,
+                ),
+                mix(INK, colour, fade),
+                max(1, round(s)),
+            )
 
     @staticmethod
     def _domino_contact(d, s, tile, heat, i, tick):
@@ -356,8 +388,12 @@ class Scene:
                     ),
                     fill="#eaffff",
                 )
-        flashes = [(h["tick"], sim.origin[0], 306, "#ffd18a") for h in sim.hits]
-        flashes += [(r["tick"], r["x"], r["y"], "#ffb46b") for r in sim.returns]
+        flashes = [
+            (h["tick"], sim.origin[0], 306, "#ffd18a", True) for h in sim.hits
+        ]
+        flashes += [
+            (r["tick"], r["x"], r["y"], "#ffb46b", True) for r in sim.returns
+        ]
         if sim.secondary:
             flashes += [
                 (
@@ -365,10 +401,11 @@ class Scene:
                     split["point"][0],
                     split["point"][1],
                     "#ffad66" if split["kind"] == "pair" else "#c4ff85",
+                    False,
                 )
                 for split in sim.secondary.splits
             ]
-        for t, x, y, color in flashes:
+        for t, x, y, color, spark in flashes:
             age = sim.tick - t
             if not 0 <= age < 28:
                 continue
@@ -401,6 +438,8 @@ class Scene:
                         burst,
                         s,
                     )
+            if spark and age < 10:
+                self._impact_sparks(d, x, y, sim.material, age, t, s)
         if sim.secondary:
             # Fast floor contacts raise a short-lived puff whose look follows
             # the material: glass glints, wood splinters, concrete powder.

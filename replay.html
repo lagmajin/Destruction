@@ -1032,6 +1032,7 @@ function drawImpactFlash(){
   const events=[];
   for(const h of data.hits||[])events.push([h.tick,data.hitX,306,'#ffd18a']);
   for(const r of data.returns||[])events.push([r.tick,r.x,r.y,'#ffb46b']);
+  const base=sparkBases[data.params.material]||sparkBases.concrete;
   for(const [t,x,y,color] of events){
     const age=tick-t;
     if(age<0||age>28)continue;
@@ -1054,6 +1055,22 @@ function drawImpactFlash(){
         ctx.lineTo(x+Math.cos(ang)*outer,y+Math.sin(ang)*outer);
       }
       ctx.stroke();
+    }
+    if(age<10){
+      // Material-tinted sparks, continuing the palette used at fragment contacts.
+      ctx.globalAlpha=1-age/10;
+      ctx.lineWidth=1;
+      for(let k=0;k<5;k++){
+        const accent=sparkAccents[k%4];
+        const rgb=base.map((v,i)=>Math.round(v*.65+accent[i]*.35));
+        const ang=hash01(Math.floor(t/10)*17+k*7)*Math.PI*2;
+        const inner=4+age*2.4, outer=inner+5+6*(1-age/10);
+        ctx.strokeStyle=`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+        ctx.beginPath();
+        ctx.moveTo(x+Math.cos(ang)*inner,y+Math.sin(ang)*inner);
+        ctx.lineTo(x+Math.cos(ang)*outer,y+Math.sin(ang)*outer);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
