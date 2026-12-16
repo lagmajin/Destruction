@@ -6,6 +6,7 @@ from functools import lru_cache
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
+from palette import MATERIALS
 from render import ball_rim, font, mix, sphere
 from secondary import visible_fragments
 
@@ -60,9 +61,20 @@ def frame(sim, time, chapter, text, zoom, rate):
         a, b = project((left, top)), project((right, bottom))
         d.rectangle((a, b), "#213041")
         d.line((a, (b[0], a[1])), "#577287", 4)
+    panel_fill = ImageColor.getrgb(MATERIALS[sim.material][1])
+    panel_rim = {
+        "wood": mix(panel_fill, (107, 58, 30), 0.6),
+        "concrete": mix(panel_fill, (201, 208, 216), 0.5),
+    }.get(sim.material, mix(panel_fill, (234, 255, 255), 0.5))
     for i, poly in enumerate(sim.panel.polys):
         if i not in sim.detached:
-            d.polygon([project(v) for v in poly], "#3ab6d1")
+            cell = [project(v) for v in poly]
+            # Offset highlight leaves a lit bevel on the upper-left edge.
+            d.polygon(
+                [(x - 1.2 * scale, y - 1.2 * scale) for x, y in cell],
+                mix(panel_fill, (255, 255, 255), 0.3),
+            )
+            d.polygon(cell, panel_fill, panel_rim, 1)
     for start, end, a, b, i, j in sim.cracks:
         if time <= start or i in sim.detached or j in sim.detached:
             continue
