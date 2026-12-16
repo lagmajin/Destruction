@@ -1,0 +1,93 @@
+"""Cosmetic surface fractures from short bursts of momentum transfer."""
+
+import math
+import random
+
+
+class BallDamage:
+    def __init__(self):
+        self.cracks = []
+        self.tips = []
+        self.start = -100
+        self.impulse = None
+
+    def observe(self, ball, tick, expected):
+        # Subtract free flight, including gravity. A controlled reset occurs
+        # before expected is sampled and therefore cannot register as a hit.
+        impulse = (expected - ball.velocity) * ball.mass
+        if self.cracks and tick - self.cracks[-1]["tick"] < 36:
+            return
+        if impulse.length < 400:
+            return
+        if tick - self.start >= 12:
+            self.start = tick
+            self.impulse = impulse
+        else:
+            self.impulse += impulse
+        strength = self.impulse.length
+        if strength < 2100 or len(self.cracks) >= 10:
+            return
+        angle = self.impulse.angle - ball.angle
+        self.extend(tick, angle, strength)
+        self.start = -100
+
+    def extend(self, tick, angle, strength):
+        rng = random.Random(174 + len(self.cracks))
+        edge = complex(math.cos(angle), math.sin(angle))
+        start = edge * 46.5
+        direction = -edge
+        length = min(40, 20 + strength / 450)
+        for old, tip in reversed(self.tips):
+            if abs(edge - old) < 0.58 and abs(tip) < 37:
+                start = tip
+                direction *= complex(1, rng.choice([-0.55, 0.55]))
+                length = min(length, 19)
+                break
+
+        def path(z, d, n, size):
+            points = [z]
+            for _ in range(n):
+                z += d * complex(size, rng.uniform(-0.68, 0.68) * size)
+                if abs(z) > 47:
+                    break
+                points.append(z)
+            return points
+
+        main = path(start, direction, 7, length / 7)
+        self.tips.append((edge, main[-1]))
+        lines = [main]
+        for j, side in [(2, 1), (4, -1)]:
+            if j < len(main):
+                lines.append(
+                    path(main[j], direction * complex(0.38, side), 4, length / 10)
+                )
+        self.cracks.append(
+            {
+                "tick": tick,
+                "impulse": round(strength, 1),
+                "lines": [
+                    [(round(p.real, 2), round(p.imag, 2)) for p in line]
+                    for line in lines
+                    if len(line) > 1
+                ],
+            }
+        )
+
+    def paint(self, draw, sim, x, y, scale=1):
+        rot = scale * complex(math.cos(sim.ball.angle), math.sin(sim.ball.angle))
+        for hit in self.cracks:
+            for i, line in enumerate(hit["lines"]):
+                n = 1 + max(0, sim.tick - hit["tick"] - i * 3)
+                pts = [complex(a, b) * rot for a, b in line[:n]]
+                if len(pts) < 2:
+                    continue
+                draw.line(
+                    [(x + p.real + scale, y + p.imag) for p in pts],
+                    "#ffcc83",
+                    max(1, round(scale)),
+                )
+                draw.line(
+                    [(x + p.real, y + p.imag) for p in pts],
+                    "#54231e",
+                    max(1, round(scale * (1 if i else 1.65))),
+                )

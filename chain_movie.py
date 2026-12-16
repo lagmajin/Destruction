@@ -1,0 +1,147 @@
+"""Compare two stacked panels experiments side by side."""
+
+import subprocess
+
+from PIL import Image, ImageDraw, ImageFont
+
+from cascade import HZ, Cascade
+from render import PALETTE, font, sphere
+from secondary import visible_fragments
+
+INK = "#0a121e"
+LIGHT = "#eef4fa"
+MUTED = "#8799ae"
+ACCENT = "#bafa78"
+BALL = sphere()
+LABEL = font(23)
+JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+TITLE = ImageFont.truetype(JP, 35)
+SMALL = ImageFont.truetype(JP, 21)
+
+
+def draw(sim):
+    img = Image.new("RGB", (1280, sim.height), INK)
+    d = ImageDraw.Draw(img)
+    for x in range(40, 1280, 40):
+        for y in range(42, sim.height - 80, 40):
+            d.ellipse((x - 1, y - 1, x + 1, y + 1), "#243346")
+    for x, y, r, b in sim.blocks:
+        d.rectangle((x, y, r, b), "#203043")
+        d.rectangle((x, y, r, y + 4), "#526782")
+        if y < sim.height - 78:
+            for k in range(y + 25, b, 32):
+                d.line((x + 6, k, x + 24, k), "#496078", 3)
+    for level, layer in enumerate([sim, *sim.lower]):
+        color, edge = PALETTE[layer.material]
+        offset = getattr(layer, "offset", 0)
+        for i, poly in enumerate(layer.panel.polys):
+            if i not in layer.detached:
+                d.polygon([(x, y + offset) for x, y in poly], color)
+        d.text((104, 340 + offset), f"0{level + 1}", font=TITLE, anchor="mm", fill=edge)
+        count = len(layer.detached)
+        d.text((1178, 340 + offset), str(count), font=TITLE, anchor="mm", fill=edge)
+        if layer.events:
+            age = sim.tick - layer.events[0][0]
+            if age < 70:
+                d.line((128, 298 + offset, 128, 382 + offset), ACCENT, 6)
+    for t, i, shape, material in visible_fragments(sim):
+        color, edge = PALETTE[material]
+        pts = [tuple(shape.body.local_to_world(v)) for v in shape.get_vertices()]
+        shade = i * 19 % 48 - 24
+        d.polygon(pts, tuple(c + shade for c in color), INK)
+        d.line(pts[:2], edge, 2)
+        if sim.tick - t < 7:
+            d.line(pts + [pts[0]], "white", 2)
+    x, y = sim.ball.position
+    img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
+    sim.surface.paint(d, sim, x, y)
+    return img
+
+
+def movie():
+    pair = [Cascade(resilience=r) for r in (0.45, 1)]
+    cmd = [
+        "ffmpeg",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        "1920x1080",
+        "-r",
+        "60",
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "16",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "chain.mp4",
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for step in [8] * 28 + [2] * 135 + [4] * 60 + [2] * 90 + [6] * 100:
+            img = Image.new("RGB", (1920, 1080), INK)
+            d = ImageDraw.Draw(img)
+            for k, sim in enumerate(pair):
+                img.paste(
+                    draw(sim).resize((880, 899), Image.Resampling.LANCZOS),
+                    (40 + 960 * k, 97),
+                )
+                d.text(
+                    (55 + 960 * k, 60),
+                    ["下段が崩れる", "下段が持ちこたえる"][k],
+                    font=TITLE,
+                    fill=LIGHT,
+                    anchor="lm",
+                )
+                d.text(
+                    (895 + 960 * k, 60),
+                    ["0.45", "1.00"][k] + "   /   RESISTANCE",
+                    font=LABEL,
+                    fill=ACCENT,
+                    anchor="rm",
+                )
+                for _ in range(step):
+                    sim.step()
+            d.line((960, 40, 960, 1005), "#29384a", 2)
+            d.text(
+                (55, 1030),
+                "DESTRUCTION   /   03    +    CASCADE",
+                font=LABEL,
+                fill=MUTED,
+                anchor="lm",
+            )
+            d.text(
+                (960, 1030),
+                f"{(sim.tick - step) / HZ:.3f} s",
+                font=LABEL,
+                fill=LIGHT,
+                anchor="mm",
+            )
+            d.text(
+                (1855, 1030),
+                "段番号  /  右の数字は分離した破片数",
+                font=SMALL,
+                fill=MUTED,
+                anchor="rm",
+            )
+            proc.stdin.write(img.tobytes())
+    if proc.returncode:
+        raise SystemExit(proc.returncode)
+    for sim in pair:
+        print([(len(s.events), s.events[:1]) for s in [sim, *sim.lower]])
+
+
+if __name__ == "__main__":
+    movie()

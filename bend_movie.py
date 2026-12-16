@@ -1,0 +1,133 @@
+"""Unload two beams after the same impact and show permanent set."""
+
+import subprocess
+
+from PIL import Image, ImageDraw, ImageFont
+
+from bending import HZ, Beam
+from render import font, sphere
+
+JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+BIG = ImageFont.truetype(JP, 33)
+SMALL = ImageFont.truetype(JP, 23)
+MONO = font(23)
+INK = "#0a121e"
+BALL = sphere()
+CYAN = "#7fe6fc"
+LIME = "#c0f980"
+
+
+def draw(sim, color):
+    img = Image.new("RGB", (1280, 720), INK)
+    d = ImageDraw.Draw(img)
+    for x in range(40, 1280, 40):
+        for y in range(42, 640, 40):
+            d.ellipse((x - 1, y - 1, x + 1, y + 1), "#26374c")
+    for left, top, right, bottom in sim.blocks:
+        if left == 0:
+            continue
+        x = (left + right) // 2
+        d.polygon([(x, top - 8), (x - 28, top + 34), (x + 28, top + 34)], "#668098")
+        d.rectangle((x - 42, top + 34, x + 42, top + 42), "#455b74")
+    for i in range(0, len(sim.reference) - 1, 2):
+        d.line(sim.reference[i : i + 2], "#8a9ba9", 3)
+    points = sim.profile()
+    d.line(points, "#334b60", 23, joint="curve")
+    d.line(points, color, 17, joint="curve")
+    d.line([(x, y - 6) for x, y in points], "#e7fcff", 3, joint="curve")
+    for j, joint in enumerate(sim.joints):
+        if abs(joint.rest_angle) > 0.002:
+            x, y = points[j + 1]
+            d.ellipse((x - 6, y - 6, x + 6, y + 6), "#fa7944")
+    if sim.tick <= sim.unload:
+        x, y = sim.ball.position
+        img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
+        sim.surface.paint(d, sim, x, y)
+    return img
+
+
+if __name__ == "__main__":
+    pair = [Beam(yield_angle=3), Beam(yield_angle=0.045)]
+    cmd = [
+        "ffmpeg",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        "1600x900",
+        "-r",
+        "60",
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "16",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "bend.mp4",
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for step in [8] * 35 + [2] * 140 + [4] * 40 + [2] * 100 + [6] * 160 + [8] * 35:
+            img = Image.new("RGB", (1600, 900), INK)
+            d = ImageDraw.Draw(img)
+            t = pair[0].tick
+            d.text((48, 48), "曲げと復元", font=BIG, fill="white", anchor="lm")
+            d.text(
+                (1552, 48),
+                f"{t / HZ:.3f} s    /    {step / 8:g}x",
+                font=MONO,
+                fill="#a1b7cb",
+                anchor="rm",
+            )
+            for k, (sim, color) in enumerate(zip(pair, [CYAN, LIME])):
+                x = 400 + k * 800
+                img.paste(
+                    draw(sim, color).resize((800, 450), Image.Resampling.LANCZOS),
+                    (k * 800, 220),
+                )
+                d.text(
+                    (x, 160),
+                    ("弾性モデル", "塑性モデル")[k],
+                    font=BIG,
+                    fill=color,
+                    anchor="mm",
+                )
+                d.text(
+                    (x, 698),
+                    f"中央の変位　{sim.displacement():+.1f} px",
+                    font=BIG,
+                    fill=color,
+                    anchor="mm",
+                )
+                for _ in range(step):
+                    sim.step()
+            d.line((800, 120, 800, 745), "#29394d", 2)
+            status = (
+                "球の落下"
+                if t < 292
+                else "衝突後のたわみ"
+                if t <= 720
+                else "球を取り除いた後"
+            )
+            d.text((800, 810), status, font=SMALL, fill="white", anchor="mm")
+            d.text(
+                (800, 855),
+                "破線は初期位置　　橙色の点は永久変形した接合部",
+                font=SMALL,
+                fill="#97aabc",
+                anchor="mm",
+            )
+            proc.stdin.write(img.tobytes())
+    if proc.returncode:
+        raise SystemExit(proc.returncode)

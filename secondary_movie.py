@@ -1,0 +1,242 @@
+"""Controlled 2D comparison and a loaded panel. Exports an H.264 short."""
+
+import math
+import random
+import subprocess
+
+from PIL import Image, ImageDraw, ImageFont
+
+from collisions import Collision
+from impact import HZ, Impact
+from render import Scene, font
+
+W, H = 1600, 900
+BG = "#09121e"
+JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+LARGE = ImageFont.truetype(JP, 39)
+NORMAL = ImageFont.truetype(JP, 28)
+SMALL = ImageFont.truetype(JP, 20)
+MONO = font(22)
+GREEN = "#c7fa83"
+CYAN = "#79e7ff"
+WHITE = "#e8f5ff"
+MUTED = "#8ea7bc"
+ORANGE = "#ffb677"
+
+
+def base(index, title):
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    for x in range(0, W, 40):
+        for y in range(132, 786, 40):
+            d.ellipse((x - 1, y - 1, x + 1, y + 1), "#24384a")
+    d.text((50, 54), f"0{index}   /   03", font=MONO, fill=GREEN, anchor="lm")
+    d.text((245, 54), title, font=LARGE, fill=WHITE, anchor="lm")
+    d.text((1545, 54), "DESTRUCTION    /    2D", font=MONO, fill=MUTED, anchor="rm")
+    d.line((50, 109, 1550, 109), "#2b4052", 2)
+    d.line((50, 794, 1550, 794), "#2b4052", 2)
+    return img
+
+
+def burst(d, x, y, age, floor):
+    if age < 0 or age > 0.53:
+        return
+    rng = random.Random(11)
+    for _ in range(64):
+        angle = rng.uniform(math.pi, 2 * math.pi) if floor else rng.random() * math.tau
+        speed = rng.uniform(60, 510)
+        t = (1 - math.exp(-3 * age)) / 3
+        u = x + speed * math.cos(angle) * t
+        v = y + speed * math.sin(angle) * t + 180 * age**2
+        if floor and v > y:
+            continue
+        alpha = max(0, 1 - age / 0.53)
+        color = tuple(
+            int(a + (b - a) * alpha) for a, b in zip((9, 18, 30), (183, 244, 255))
+        )
+        d.line((u, v, u + math.cos(angle) * 6, v + math.sin(angle) * 6), color, 2)
+
+
+def shard(d, pts, born, age):
+    color = "#27abc7" if born % 2 == 0 else "#40c7d6"
+    d.polygon([(x + 2, y + 7) for x, y in pts], "#116179", BG, 2)
+    d.polygon(pts, color, BG, 2)
+    middle = tuple(sum(v) / len(pts) for v in zip(*pts))
+    d.polygon([pts[0], pts[1], middle], "#64daeb")
+    d.line(pts[1:3], "#9ffaff", 3)
+    if age < 0.045:
+        d.line(pts + [pts[0]], "#e1ffff", 3)
+
+
+def comparison(kind):
+    floor = kind == "floor"
+    sims = [Collision(kind, False), Collision(kind, True)]
+    contacts = []
+    for sim in sims:
+        while sim.contact is None:
+            sim.step()
+        contacts.append(sim.contact)
+    sims = [Collision(kind, False), Collision(kind, True)]
+    canvas = base(2 if floor else 1, "床への落下" if floor else "破片同士の衝突")
+    brush = ImageDraw.Draw(canvas)
+    brush.line((800, 140, 800, 762), "#2b4052", 2)
+    for i, sim in enumerate(sims):
+        cx = i * 800 + 400
+        brush.text(
+            (cx, 158),
+            ("低速", "高速")[i],
+            font=NORMAL,
+            fill=(CYAN, ORANGE)[i],
+            anchor="mm",
+        )
+        if floor:
+            brush.rectangle((cx - 324, 716, cx + 324, 756), "#253549")
+            brush.line((cx - 324, 716, cx + 324, 716), "#6687a4", 3)
+            for k in range(-8, 9):
+                brush.line((cx + 36 * k, 741, cx + 36 * k + 10, 729), "#475e73", 2)
+        else:
+            for h in range(220, 730, 24):
+                brush.line((cx, h, cx, h + 9), "#37495d", 2)
+    lead = max(contacts)
+    # Align the instant of contact on both sides. A low drop begins later.
+    for rel in [
+        *range(-lead, -60, 6),
+        *range(-60, 120),
+        *range(120, 360, 3),
+        *range(360, 580, 7),
+    ]:
+        img = canvas.copy()
+        d = ImageDraw.Draw(img)
+        for i, sim in enumerate(sims):
+            cx = i * 800 + 400
+            while sim.tick < contacts[i] + rel:
+                sim.step()
+            scale = 0.985 if floor else 1.10
+
+            def project(p, cx=cx, scale=scale):
+                return (
+                    cx + (p[0] - 640) * scale,
+                    716 + (p[1] - 580) * scale if floor else 472 + (p[1] - 360) * scale,
+                )
+
+            active = list(sim.secondary.live.values())
+            for piece in active:
+                pts = [
+                    project(piece.shape.body.local_to_world(v))
+                    for v in piece.shape.get_vertices()
+                ]
+                shard(d, pts, piece.id, rel / HZ if piece.generation else 1)
+            if sim.secondary.splits:
+                u, v = project(sim.secondary.splits[0]["point"])
+                burst(d, u, v, rel / HZ, floor)
+            count = len(active)
+            start = len(sim.parts)
+            message = "接触前" if rel < 0 else "分裂" if count > start else "反発"
+            d.text(
+                (cx - 332, 846),
+                message,
+                font=NORMAL,
+                fill=GREEN if count > start else WHITE,
+                anchor="lm",
+            )
+            d.text(
+                (cx + 332, 846),
+                f"{start}  →  {count} 片",
+                font=NORMAL,
+                fill=WHITE,
+                anchor="rm",
+            )
+        d.text((800, 846), f"{rel / HZ:+.3f} s", font=MONO, fill=MUTED, anchor="mm")
+        yield img
+
+
+def panel():
+    sim = Impact(mass=36)
+    scene = Scene(sim)
+    canvas = base(3, "ガラス板の二次破砕")
+    for t in [
+        *range(0, 240, 6),
+        *range(240, 330),
+        *range(330, 520, 3),
+        *range(520, 710, 2),
+        *range(710, 1300, 6),
+    ]:
+        while sim.tick < t:
+            sim.step()
+        img = canvas.copy()
+        d = ImageDraw.Draw(img)
+        source = scene.frame()
+        img.paste(source.crop((0, 0, 1280, 670)), (160, 116))
+        events = sim.secondary.splits
+        for event in events:
+            age = t - event["tick"]
+            if 0 <= age < 32:
+                x, y = event["point"]
+                r = 5 + age * 0.62
+                color = GREEN if event["kind"] == "floor" else ORANGE
+                d.ellipse(
+                    (160 + x - r, 116 + y - r, 160 + x + r, 116 + y + r),
+                    outline=color,
+                    width=2,
+                )
+        num = sum(e["kind"] == "floor" for e in events)
+        d.text(
+            (106, 846),
+            f"破片同士   {len(events) - num} 回",
+            font=NORMAL,
+            fill=ORANGE,
+            anchor="lm",
+        )
+        d.text(
+            (800, 846), f"床との衝突   {num} 回", font=NORMAL, fill=GREEN, anchor="mm"
+        )
+        d.text(
+            (1494, 846),
+            f"現在の破片   {len(sim.secondary.live)} 片",
+            font=NORMAL,
+            fill=WHITE,
+            anchor="rm",
+        )
+        yield img
+
+
+def export():
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{W}x{H}",
+        "-r",
+        "60",
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "15",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "secondary.mp4",
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for seq in (comparison("pair"), comparison("floor"), panel()):
+            for frame in seq:
+                proc.stdin.write(frame.tobytes())
+    if proc.returncode:
+        raise SystemExit(proc.returncode)
+
+
+if __name__ == "__main__":
+    export()

@@ -1,0 +1,284 @@
+"""Local JSON API and portable replay bundle. No external web dependencies."""
+
+import argparse
+import base64
+import gzip
+import html
+import json
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+from bending import beam_playback
+from cascade import Cascade
+from domino import Domino
+from fracture import MATERIALS
+from impact import HZ, Impact
+from playback import SecondaryTracks, pose
+
+ROOT = Path(__file__).parent
+
+
+def settings(query):
+    raw = dict(parse_qsl(query, strict_parsing=True, max_num_fields=10))
+    if raw.keys() - {
+        "material",
+        "x",
+        "mass",
+        "velocity",
+        "seed",
+        "drops",
+        "stack",
+        "gap",
+        "secondary",
+        "trial",
+    }:
+        raise ValueError("unknown setting")
+    material = raw.pop("material", "glass")
+    params = {key: int(value) for key, value in raw.items()}
+    if params.get("secondary", 1) not in (0, 1):
+        raise ValueError("invalid secondary flag")
+    if params.get("trial", 0) not in (0, 1, 2, 3, 4):
+        raise ValueError("unknown collision trial")
+    if params.get("trial") and (
+        material not in MATERIALS
+        or any(
+            params.get(k, v) != v
+            for k, v in {
+                "x": 640,
+                "mass": 24,
+                "seed": 7,
+                "drops": 1,
+                "velocity": 0,
+                "stack": 0,
+                "gap": 0,
+            }.items()
+        )
+    ):
+        raise ValueError("incompatible collision trial")
+    if material in ("elastic", "plastic"):
+        if any(
+            params.get(k, v) != v
+            for k, v in {
+                "x": 640,
+                "velocity": 0,
+                "seed": 7,
+                "drops": 1,
+                "stack": 0,
+                "gap": 0,
+            }.items()
+        ):
+            raise ValueError("invalid beam scene")
+        if not 8 <= params.get("mass", 24) <= 36:
+            raise ValueError("beam mass outside 8-36")
+    elif material not in MATERIALS or not 0 <= params.get("seed", 7) <= 9999:
+        raise ValueError("invalid preset")
+    if params.get("gap"):
+        if (
+            not 24 <= params["gap"] <= 46
+            or params.get("stack")
+            or params.get("drops", 1) != 1
+        ):
+            raise ValueError("invalid domino scene")
+        if params.get("x", 640) != 640 or params.get("velocity", 0) != 0:
+            raise ValueError("the ledge fixes ball position and initial speed")
+    if params.get("stack", 0) not in (0, 45, 100):
+        raise ValueError("unknown stack")
+    if params.get("stack") and params.get("drops", 1) != 1:
+        raise ValueError("choose a single drop in stack mode")
+    return {
+        "material": material,
+        "x": 640,
+        "mass": 24,
+        "velocity": 0,
+        "seed": 7,
+        "drops": 1,
+        "stack": 0,
+        "gap": 0,
+        "secondary": 1,
+        "trial": 0,
+    } | params
+
+
+def simulate(params, stride=8):
+    if stride < 1:
+        raise ValueError("invalid sampling stride")
+    if params["material"] in ("elastic", "plastic"):
+        return beam_playback(params, stride)
+    controls = params.copy()
+    trial = controls.pop("trial", 0)
+    if trial:
+        from collisions import collision_playback
+
+        return collision_playback(params, stride)
+    strength = controls.pop("stack", 0)
+    gap = controls.pop("gap", 0)
+    if gap:
+        sim = Domino(
+            seed=controls["seed"],
+            material=controls["material"],
+            mass=controls["mass"],
+            gap=gap,
+            secondary=controls["secondary"],
+        )
+    elif strength:
+        controls.pop("drops", None)
+        sim = Cascade(
+            (controls.pop("material"), "wood", "concrete"),
+            resilience=strength / 100,
+            **controls,
+        )
+    else:
+        sim = Impact(**controls)
+    layers = [sim, *getattr(sim, "lower", [])]
+    centers, polys, parts, levels = [], [], [], []
+    for layer in layers:
+        levels.append({"start": len(parts), "material": layer.material})
+        dy = getattr(layer, "offset", 0)
+        centers.extend(c + (0, dy) for c in layer.panel.centers)
+        polys.extend([[p + (0, dy) for p in poly] for poly in layer.panel.polys])
+        parts.extend(layer.parts)
+    bodies = [part.body for part in parts]
+    cursors = [0] * len(layers)
+    events = []
+    tracks = SecondaryTracks(sim.secondary)
+    angles = []
+    frames = []
+    tiles = []
+    # Only transmit transforms for moving pieces. The event order is stable.
+    while True:
+        tick = sim.tick
+        for k, layer in enumerate(layers):
+            for t, i, cause in layer.events[cursors[k] :]:
+                events.append((t, levels[k]["start"] + i, cause))
+            cursors[k] = len(layer.events)
+        sample = (
+            tick == sim.duration
+            or tick % stride == 0
+            or (sim.contact is not None and tick - sim.contact <= 100)
+            or (sim.returns and tick - sim.returns[-1]["tick"] <= 50)
+        )
+        tracks.update(tick, sample)
+        if sample:
+            row = [tick, round(sim.ball.position.x, 2), round(sim.ball.position.y, 2)]
+            for _, i, _ in events:
+                row.extend((0, 0, 0) if i in tracks.removed else pose(bodies[i]))
+            angles.append(round(sim.ball.angle, 5))
+            frames.append(row)
+            if gap:
+                tiles.append([pose(t) for t in sim.tiles])
+        if tick == sim.duration:
+            break
+        sim.step()
+    if not sim.hits:
+        raise ValueError("ball did not reach the panel")
+    return {
+        "version": 2,
+        **tracks.result(),
+        "tiles": tiles,
+        "hitX": getattr(sim, "hit_x", sim.origin[0]),
+        "params": params,
+        "hz": HZ,
+        "blocks": sim.blocks,
+        "contact": sim.hits[0]["tick"],
+        "hits": sim.hits,
+        "returns": sim.returns,
+        "cracks": sim.cracks,
+        "centers": centers,
+        "polys": polys,
+        "events": events,
+        "levels": levels,
+        "height": getattr(sim, "height", 720),
+        "markers": sorted(
+            {h["tick"] for h in sim.hits + sim.returns}
+            | {layer.events[0][0] for layer in layers[1:] if layer.events}
+        ),
+        "ballAngles": angles,
+        "ballCracks": sim.surface.cracks,
+        "frames": frames,
+    }
+
+
+def page(presets):
+    return (
+        (ROOT / "lab.html")
+        .read_text()
+        .replace("<!--TYPEFX-->", html.escape((ROOT / "lettering.html").read_text()))
+        .replace("/*PRESETS*/[]", json.dumps(presets, separators=(",", ":")))
+    )
+
+
+def preset_queries():
+    """Yield initial setups; run each fracture scene both with and without secondary splits."""
+    for seed in (7, 1, 8):
+        for material in MATERIALS:
+            for mass in (12, 13, 14, 18, 24, 36, 48):
+                yield f"material={material}&mass={mass}&seed={seed}"
+    for material, mass in zip(MATERIALS, (12, 14, 17)):
+        yield f"material={material}&mass={mass}&drops=8"
+    for strength in (45, 100):
+        yield f"mass=36&stack={strength}"
+    yield "gap=36"
+    for trial in range(1, 5):
+        for material in MATERIALS:
+            yield f"trial={trial}&material={material}"
+
+
+def pack(run):
+    raw = json.dumps(run, separators=(",", ":"), allow_nan=False).encode()
+    return {
+        "params": run["params"],
+        "gzip": base64.b64encode(gzip.compress(raw, 5, mtime=0)).decode(),
+    }
+
+
+def bundle():
+    for query in preset_queries():
+        for enabled in (1, 0):
+            yield pack(simulate(settings(f"{query}&secondary={enabled}")))
+    for model in ("elastic", "plastic"):
+        yield pack(simulate(settings(f"material={model}")))
+
+
+@lru_cache(maxsize=8)
+def encoded(query):
+    return gzip.compress(
+        json.dumps(simulate(settings(query)), separators=(",", ":")).encode(), 3
+    )
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path == "/":
+            data = page([]).encode()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/run":
+            try:
+                data = encoded(url.query)
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        if url.path == "/api/run":
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--port", type=int, default=3000)
+    args = parser.parse_args()
+    if args.bundle:
+        args.bundle.write_text(page(list(bundle())))
+    else:
+        HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

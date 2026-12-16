@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Destruction · 破砕ラボ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1480px;margin:auto;padding:0 4vw 40px}header,footer,.row,nav{display:flex;align-items:center;gap:12px}
+header{height:76px;border-bottom:1px solid #293039;letter-spacing:.13em;font:bold 17px monospace}
+mark{background:#bdff72;color:#111923;padding:4px 9px;border-radius:5px}
+small,footer,label{color:#9baabb;font-size:13px}header small,output,.right{margin-left:auto}
+h1{font-size:clamp(22px,3vw,34px);margin:30px 0 24px}h2{margin:0 0 24px;font-size:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 298px;gap:20px;align-items:start}
+aside,section{border:1px solid #313941;border-radius:14px;background:#151c24;overflow:hidden}
+aside{padding:24px}canvas{display:block;width:100%;height:auto;background:#09111c}
+button,select,input[type=number]{color:inherit;background:#222d39;border:1px solid #3b4652;border-radius:7px;font:inherit;padding:9px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#bdff72}button[aria-pressed=true]{border-color:#bdff72;color:#bdff72;background:#253629}
+button:disabled{opacity:.55}input[type=range]{accent-color:#bdff72;width:100%;cursor:pointer;margin:12px 0}
+output,time{color:#e4edf6;font:14px monospace}label{display:flex;align-items:center;margin-top:20px}
+nav{gap:6px}nav button{flex:1;font-size:12px;padding:10px 1px;white-space:nowrap}nav button:last-child{flex:1.4}#run{background:#bdff72;color:#14200d;width:100%;font-weight:700;margin-top:24px;padding:13px}
+.row{flex-wrap:wrap}.row button{white-space:nowrap}.controls{padding:10px 20px 18px;border-top:1px solid #313941}
+footer{margin-top:18px;flex-wrap:wrap}#seed{width:90px;margin-left:auto}#status{color:#bdff72}
+@media(max-width:900px){.layout{grid-template-columns:1fr}header{height:60px}.controls{padding:6px 10px 12px}.row{gap:6px;flex-wrap:wrap}button,select{padding:7px;font-size:13px}time{font-size:12px}}
+#counts{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid #313941;font-size:13px}
+#counts[hidden]{display:none}#counts label{margin:0 0 0 auto}#counts button{font-size:13px;padding:7px 10px}
+#toPair{color:#ffba78}#toFloor{color:#c5ff85}#counts b{font: bold 16px monospace;margin-left:6px}
+input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 0}
+#switcher{display:flex;padding:14px 0;align-items:center;margin:0;border-bottom:1px solid #313941;color:#e5eef6}
+#switcher[hidden]{display:none}#trialText{color:#a9c3da;font-size:14px;line-height:1.8}
+#stack{font-size:14px}
+@media(max-width:540px){#counts{padding:10px}#counts label{margin:0}#counts>span{width:100%}}
+</style>
+<main>
+<header><mark>Ⅱ</mark> DESTRUCTION <small>2D / LAB 03</small></header>
+<div class="row" style="margin:22px 0">
+<button id="physicsTab" aria-pressed="true">衝突と破砕</button>
+<button id="typeTab" aria-pressed="false">文字破砕</button></div>
+<iframe hidden title="文字破砕" id="typeFrame" style="border:0;width:100%;height:900px" data-source="<!--TYPEFX-->"></iframe>
+<div id="physicsLab">
+<div class="layout">
+<div>
+<section>
+<canvas width="1280" height="720" aria-label="板に球が落下するシミュレーション"></canvas>
+<div id="counts">
+<span>分割数</span>
+<button id="toPair" title="次の破片同士の破砕へ">破片同士 <b id="pairCount">0</b> ›</button>
+<button id="toFloor" title="次の床での破砕へ">床 <b id="floorCount">0</b> ›</button>
+<button id="compare" title="現在の時刻で二次破砕の有無を切り替えます">同時刻で比較</button>
+<label><input id="rings" type="checkbox" checked>衝突点を表示</label>
+<output id="details" style="width:100%;color:#bdcddd;font-variant-numeric:tabular-nums" hidden></output>
+</div>
+<div class="controls">
+<label for="dust" style="margin:0;gap:12px">粉塵・木くず
+<input id="dust" type="range" min="0" max="200" value="100" step="10" style="flex:1;max-width:220px">
+<output id="dustLevel" style="margin-left:0">100%</output></label>
+<input id="timeline" type="range" min="0" max="1440" value="0" aria-label="再生位置">
+<div class="row">
+<button id="play">再生</button><button id="back" aria-label="前のコマ">‹</button><button id="next" aria-label="次のコマ">›</button>
+<button id="hit">衝突へ</button>
+<button id="zoom" aria-pressed="false">拡大</button>
+<button id="record">動画保存</button>
+<time id="clock">0.000 s</time>
+<select class="right" id="rate" aria-label="再生速度">
+<option value="auto">衝突時スロー</option><option>0.125</option><option>0.25</option><option>0.5</option><option>1</option><option>2</option>
+</select>
+</div></div>
+</section>
+<footer><span id="status" role="status">計算中…</span><div class="row right">
+<button id="load">条件を読込</button><input hidden type="file" id="file" accept=".json,.md">
+<button id="noteSave">ノート保存</button><button id="save">JSON 保存</button>
+</div></footer>
+</div>
+<aside>
+<h2>実験条件</h2>
+<select id="stack" aria-label="実験タイプ" style="width:100%;margin-bottom:16px">
+<option value="0">単板・反復試験</option>
+<optgroup label="破片の衝突実験">
+<option value="-11">破片同士・低速</option>
+<option value="-12">破片同士・高速</option>
+<option value="-13">床へ落下・低い位置</option>
+<option value="-14">床へ落下・高い位置</option>
+</optgroup>
+<option value="-2">金属の曲げ・弾性</option>
+<option value="-3">金属の曲げ・塑性</option>
+<option value="-1">ドミノ・連鎖衝突</option>
+<option value="45">3段・下段強度 0.45</option>
+<option value="100">3段・下段強度 1.00</option>
+</select>
+<nav><button data-m="glass">ガラス</button><button data-m="wood">木材</button><button data-m="concrete">コンクリート</button></nav>
+<label id="switcher"><input type="checkbox" id="secondary" checked>二次破砕を計算</label>
+<p id="trialText" hidden></p>
+<div id="dropOptions">
+<label for="mass">球の質量（相対値）<output id="massOut"></output></label>
+<input type="range" id="mass" min="1" max="120" value="24">
+<label for="drops">落下回数（分離で終了）<output id="dropsOut"></output></label>
+<input type="range" id="drops" min="1" max="8" value="1">
+<div id="live">
+<div id="spacing" hidden>
+<label for="gap">ドミノの中心間隔<output id="gapOut"></output></label>
+<input type="range" id="gap" min="24" max="46" value="36">
+</div><div id="launch">
+<label for="x">落下位置<output id="xOut"></output></label>
+<input type="range" id="x" min="300" max="980" value="640">
+<label for="velocity">初速度<output id="velocityOut"></output></label>
+<input type="range" id="velocity" min="0" max="800" step="1" value="0">
+</div><label>分割シード<input type="number" min="0" max="9999" id="seed" value="7" required></label>
+</div>
+<div id="offlineSeed" hidden><label>分割シード<select id="presetSeed" class="right"><option>7</option><option>1</option><option>8</option></select></label></div>
+</div><button id="run">実験開始</button>
+<p><small id="note">条件を変更して実験開始。数値は映像用のモデル値です。</small></p>
+</aside>
+</div>
+</div></main>
+<script>
+const presets=/*PRESETS*/[], offline=presets.length>0;
+const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
+const materials={elastic:['弾性','#68c3e3','#7fe6fc'],plastic:['塑性','#a5ca71','#c0f980'],glass:['ガラス','#38bbdb','#adf6ff'],wood:['木材','#b4743c','#ffd294'],concrete:['コンクリート','#8995a3','#d5dce3']};
+const masses=[12,13,14,18,24,36,48];
+let zoom=false, duration=1440;
+let material='glass', data, playing=false, tick=0, last=0, index=0;
+if(offline){
+  $('live').hidden=true;
+  Object.assign($('mass'),{min:0,max:masses.length-1,value:masses.indexOf(24)});
+  $('drops').max=2;
+  $('note').textContent='破片同士・床のボタンから二次破砕の瞬間に移動できます。拡大で衝突点を確認できます。';
+}
+function params(){
+  const trial=Math.max(0,-Number($('stack').value)-10);
+  if(trial)return {material,mass:24,seed:7,x:640,velocity:0,drops:1,stack:0,gap:0,trial,secondary:Number($('secondary').checked)};
+  const p=dropParams();
+  return {...p,trial:0,secondary:['elastic','plastic'].includes(p.material)?1:Number($('secondary').checked)};
+}
+function dropParams(){
+  const mode=+$('stack').value;
+  if(mode===-2 || mode===-3)return {material:mode===-2?'elastic':'plastic',stack:0,gap:0,x:640,velocity:0,drops:1,seed:7,mass:offline?24:Math.min(36,Math.max(8,+$('mass').value))};
+  const stack=Math.max(0,mode);
+  if(mode===-1)return {stack:0,gap:offline?36:+$('gap').value,material:offline?'glass':material,
+    mass:offline?24:+$('mass').value,velocity:0,x:640,seed:offline?7:+$('seed').value,drops:1};
+  if(stack && offline)return {stack,gap:0,material:'glass',mass:36,velocity:0,x:640,seed:7,drops:1};
+  const repeat=offline && +$('drops').value===2;
+  return {stack,gap:0,material,drops:stack?1:repeat?8:+$('drops').value,mass:repeat?({glass:12,wood:14,concrete:17})[material]:offline?masses[+$('mass').value]:+$('mass').value,
+    velocity:+$('velocity').value,x:+$('x').value,seed:offline?(repeat?7:+$('presetSeed').value):+$('seed').value};
+}
+function update(){
+  const p=params();
+  const beam=!p.trial && +$('stack').value<=-2;
+  $('dropOptions').hidden=!!p.trial;
+  $('switcher').hidden=beam;
+  $('trialText').hidden=!p.trial;
+  $('trialText').textContent=['','水平に向かい合う2片。相対速度 400 px/s。','水平に向かい合う2片。相対速度 1080 px/s。','床の18 px上から自然落下。','床の414 px上から自然落下。'][p.trial];
+  if(!offline){
+    $('mass').min=beam?8:1;
+    $('mass').max=beam?36:120;
+  }
+  document.querySelector('nav').style.display=beam?'none':'flex';
+  $('offlineSeed').hidden=!offline || beam || !!p.gap || !!p.stack || p.drops>1;
+  $('massOut').value=p.mass;
+  $('spacing').hidden=!p.gap;
+  $('launch').hidden=!!p.gap;
+  $('gapOut').value=p.gap+' px';
+  $('mass').disabled=offline && (p.drops>1 || p.stack>0 || p.gap>0);
+  $('drops').disabled=!!(p.gap||p.stack);
+  if(p.stack || p.gap)$('drops').value=1;
+  if(offline && (p.stack||p.gap))$('mass').value=masses.indexOf(p.gap?24:36);
+  $('live').hidden=offline||beam;
+  for(const b of document.querySelectorAll('[data-m]'))b.disabled=offline && !!(p.gap||p.stack);
+  if(!offline)$('note').textContent=p.gap?'ドミノ10枚が球を台から押し出します。':p.stack?'材質は最上段に適用。中段は木材、下段はコンクリートです。':'条件を変更して実験開始。数値は映像用のモデル値です。';
+  if(beam){
+    $('note').textContent='1.5秒で球を取り除きます。破線は最初の板の位置です。';
+    $('drops').disabled=true;
+    if(offline){$('mass').disabled=true;$('mass').value=masses.indexOf(24)}
+  }else if(offline)$('note').textContent='破片同士・床のボタンから二次破砕の瞬間に移動できます。拡大で衝突点を確認できます。';
+  if(p.trial)$('note').textContent='速度や高さを変えて比較できます。「二次破砕を計算」を外して実験開始すると、同じ条件で反発だけを確認できます。';
+  $('dropsOut').value=p.drops===1?'1回':'最大 '+p.drops+'回';
+  $('xOut').value=p.x+' px';
+  $('velocityOut').value=p.velocity+' px/s';
+  for(const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed',b.dataset.m===p.material);
+}
+for(const b of document.querySelectorAll('[data-m]')) b.onclick=()=>{material=b.dataset.m;update()};
+$('stack').onchange=update;
+for(const i of document.querySelectorAll('aside input')) i.oninput=update;
+// Dust uses only recorded events and transforms. Seeking never advances a random state.
+const dustTypes={
+  concrete:{rgb:[208,198,182],clouds:3,grains:6,life:2.4},
+  wood:{rgb:[236,169,94],clouds:1,grains:5,life:1.45},
+  glass:{rgb:[167,232,255],clouds:0,grains:2,life:.86}
+};
+let particles=[];
+function randomStream(seed){
+  return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+}
+function puffSprite(rgb,seed){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const c=canvas.getContext('2d'),random=randomStream(seed);
+  for(let i=0;i<48;i++){
+    const a=random()*Math.PI*2,d=random()*35;
+    const x=64+d*Math.cos(a),y=64+d*Math.sin(a),r=8+random()*22;
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,'rgba('+rgb+',.32)');
+    g.addColorStop(1,'rgba('+rgb+',0)');
+    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+  }
+  return canvas;
+}
+for(const spec of Object.values(dustTypes)){
+  spec.sprites=Array.from({length:5},(_,n)=>puffSprite(spec.rgb,81+n));
+}
+function emitDust(run){
+  const random=randomStream(run.params.seed+113),out=[],floor=run.height-78;
+  function burst(i,start,x,y,ground,speed){
+    const type=run.levels.findLast(l=>l.start<=i).material,spec=dustTypes[type];
+    const force=Math.min(1.5,Math.max(.55,speed/650));
+    for(let k=-spec.clouds;k<spec.grains;k++){
+      const mist=k<0,side=random()<.5?-1:1;
+      const u=(ground?1.4:1)*(mist?230:380)*force;
+      const v=(mist?200:420)*force;
+      out.push({start:start+random()*5,x,y,ground,mist,type,
+        vx:side*u*(.15+random()),vy:v*(ground?-.55-random()*.55:random()*1.35-1),
+        life:spec.life*(.62+random()*.6)*(mist?1:.65),
+        size:mist?35+random()*60:1+random()*2.6,
+        spin:random()*9-4.5,phase:random()*6.28,
+        sprite:spec.sprites[Math.floor(random()*5)]});
+    }
+  }
+  run.events.forEach(([start,i],j)=>{
+    const [x,y]=run.centers[i];
+    if(!run.params.trial)burst(i,start,x,y,false,Math.sqrt(run.params.mass/24)*660);
+    if(run.landings && run.params.secondary)return;
+    // Find the first fast approach to the floor using the lowest rotated vertex.
+    const k=3+j*3;
+    let previous;
+    for(const row of run.frames){
+      if(row.length<=k+2)continue;
+      const angle=row[k+2],sin=Math.sin(angle),cos=Math.cos(angle);
+      let bottom=-Infinity,hitX;
+      for(const [a,b] of run.polys[i]){
+        const h=row[k+1]+(a-x)*sin+(b-y)*cos;
+        if(h>bottom){bottom=h;hitX=row[k]+(a-x)*cos-(b-y)*sin}
+      }
+      if(previous && bottom>=floor-5 && hitX>=0 && hitX<=1280){
+        const speed=(bottom-previous.bottom)*run.hz/(row[0]-previous.tick);
+        if(speed>110)burst(i,row[0],hitX,floor-4,true,speed);
+        break;
+      }
+      previous={tick:row[0],bottom};
+    }
+  });
+  const atFloor=new Set();
+  for(const hit of run.splits||[]){
+    if(hit.kind==='floor')atFloor.add(hit.parent);
+    burst(hit.root,hit.tick,...hit.point,hit.kind==='floor',hit.speed);
+  }
+  for(const [t,id,root,point,speed] of run.landings||[]){
+    if(!atFloor.has(id))burst(root,t,...point,true,speed);
+  }
+  out.sort((a,b)=>Number(b.mist)-Number(a.mist));
+  const bins=[];
+  for(const particle of out){
+    const first=Math.floor(particle.start/120);
+    const last=Math.floor((particle.start+particle.life*run.hz)/120);
+    for(let k=first;k<=last;k++)(bins[k]??=[]).push(particle);
+  }
+  out.bins=bins;
+  return out;
+}
+function drawDust(){
+  const strength=+$('dust').value/100;
+  if(!strength || !particles.length)return;
+  const floor=data.params.trial?data.blocks[0]?.[1]??720:data.height-78;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,1280,floor);ctx.clip();
+  for(const p of particles.bins[Math.floor(tick/120)]||[]){
+    const t=(tick-p.start)/data.hz;
+    if(t<0 || t>=p.life)continue;
+    const f=t/p.life,drag=p.mist?2.4:1.65;
+    const distance=(1-Math.exp(-drag*t))/drag;
+    let x=p.x+p.vx*distance,y=p.y+p.vy*distance;
+    if(p.mist){
+      x+=t*(22+19*Math.sin(p.phase+3*t));
+      y+=t*(p.ground?-15:18)+8*Math.sin(p.phase+5*t)*t;
+      const r=p.size*(.18+1.8*Math.sqrt(f));
+      ctx.globalAlpha=Math.min(1,strength*.105*Math.min(1,t*18)*(1-f)**1.6);
+      ctx.drawImage(p.sprite,x-r,y-r,r*2,r*2);
+    }else{
+      y+=(p.type==='wood'?440:850)*(t-distance)/drag;
+      if(y>floor)continue;
+      const length=p.size*(p.type==='wood'?2.1:.78),a=p.phase+p.spin*t*3;
+      ctx.globalAlpha=Math.min(1,strength*(1-f)**.8);
+      ctx.strokeStyle=p.type==='wood'?'#ffc688':p.type==='glass'?'#d2fbff':'#e6d9c5';
+      ctx.lineWidth=p.size*.64;
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.lineTo(x+length*Math.cos(a),y+length*Math.sin(a));ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+$('dust').oninput=()=>{
+  $('dustLevel').value=$('dust').value+'%';
+  draw();
+};
+
+// Only decompress the requested experiment. Keep the selected run in memory.
+async function unpack(entry){
+  if(!entry)throw Error('missing preset');
+  const bytes=Uint8Array.from(atob(entry.gzip),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).json();
+}
+function matches(entry,p){
+  return Object.keys(entry.params).every(k=>entry.params[k]===p[k]);
+}
+
+const geometryCache=new WeakMap();
+function pathFor(poly,cx=0,cy=0){
+  const face=new Path2D(),rim=new Path2D();
+  for(const [x,y] of poly)face.lineTo(x-cx,y-cy);
+  face.closePath();
+  rim.moveTo(poly[0][0]-cx,poly[0][1]-cy);
+  rim.lineTo(poly[1][0]-cx,poly[1][1]-cy);
+  return {face,rim};
+}
+function geometry(run){
+  if(geometryCache.has(run))return geometryCache.get(run);
+  const roots=run.polys.map((poly,i)=>{
+    const style=materials[run.levels.findLast(l=>l.start<=i).material];
+    return {...pathFor(poly,...run.centers[i]),style,slot:-1};
+  });
+  run.events.forEach(([,i],j)=>roots[i].slot=j);
+  const chips=(run.children||[]).map(c=>({
+    ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0
+  }));
+  const ends=new Map(),exitPose=new Map(),causes={pair:[],floor:[]};
+  for(const split of run.splits||[]){
+    ends.set(split.parent,split.tick);
+    if(split.parentPose)exitPose.set(split.parent,[split.tick,...split.parentPose]);
+    causes[split.kind].push(split);
+  }
+  const cache={roots,chips,ends,exitPose,causes};
+  geometryCache.set(run,cache);
+  return cache;
+}
+function paintPiece(shape,x,y,a,age,active){
+  const [,fill,edge]=shape.style;
+  ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
+  ctx.fillStyle=fill;ctx.fill(shape.face);
+  ctx.strokeStyle=active?(age<7?'#f2feff':'#10202a'):fill;
+  ctx.lineWidth=active?1.15:1.7;ctx.stroke(shape.face);
+  if(active){
+    ctx.strokeStyle=edge;ctx.lineWidth=1.5;ctx.stroke(shape.rim);
+  }
+  ctx.restore();
+}
+function paintPieces(run,frame,count){
+  const {roots,chips,ends,exitPose}=geometry(run);
+  const next=run.frames[index+1];
+  const alpha=next?(tick-frame[0])/(next[0]-frame[0]):0;
+  for(let i=0;i<roots.length;i++){
+    const root=roots[i];
+    if(tick>=ends.get(i))continue;
+    const j=root.slot;
+    if(j===-1 || j>=count){
+      const [x,y]=run.centers[i];
+      paintPiece(root,x,y,0,0,false);
+      continue;
+    }
+    const k=3+j*3;
+    let x=frame[k],y=frame[k+1],a=frame[k+2];
+    // Interpolate up to the exact fracture pose, never a retired slot at zero.
+    if(next && next[0]>=ends.get(i) && exitPose.has(i)){
+      const q=exitPose.get(i),w=(tick-frame[0])/(q[0]-frame[0]);
+      x+=(q[1]-x)*w;y+=(q[2]-y)*w;a+=(q[3]-a)*w;
+    }else if(next && !(next[0]>=ends.get(i))){
+      x+=(next[k]-x)*alpha;y+=(next[k+1]-y)*alpha;a+=(next[k+2]-a)*alpha;
+    }
+    paintPiece(root,x,y,a,tick-run.events[j][0],true);
+  }
+  for(const chip of chips){
+    const {birth,id,poses}=chip.source;
+    if(tick<birth || tick>=ends.get(id))continue;
+    let j=chip.cursor;
+    while(j+1<poses.length && poses[j+1][0]<=tick)j++;
+    while(j>0 && poses[j][0]>tick)j--;
+    chip.cursor=j;
+    const p=poses[j],q=poses[j+1] || exitPose.get(id);
+    const a=q?(tick-p[0])/(q[0]-p[0]):0;
+    if(q)paintPiece(chip,p[1]+a*(q[1]-p[1]),p[2]+a*(q[2]-p[2]),p[3]+a*(q[3]-p[3]),tick-birth,true);
+    else paintPiece(chip,p[1],p[2],p[3],tick-birth,true);
+  }
+}
+function updateSplits(){
+  let pair=0,floor=0;
+  for(const hit of data.splits||[]){
+    const elapsed=tick-hit.tick;
+    if(elapsed<0)break;
+    if(hit.kind==='pair')pair++;else floor++;
+    if(elapsed>40 || !$('rings').checked)continue;
+    ctx.save();
+    ctx.globalAlpha=.9*(1-elapsed/40);
+    ctx.lineWidth=zoom?1.25:2.4;
+    ctx.strokeStyle=hit.kind==='pair'?'#ffad66':'#c4ff85';
+    ctx.beginPath();ctx.arc(...hit.point,6+elapsed*.69,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+  $('pairCount').textContent=pair;
+  $('floorCount').textContent=floor;
+  return pair+floor;
+}
+function inspectSplit(kind){
+  if(!data)return;
+  const events=geometry(data).causes[kind];
+  if(!events.length)return;
+  // Visit both parents even when a single collision breaks both at once.
+  const i=selection?.kind===kind && selection.tick===tick
+    ? (events.indexOf(selection)+1)%events.length : Math.max(0,events.findIndex(e=>e.tick>tick));
+  const target=selection=events[i];
+  const label=kind==='pair'?'破片同士':'床';
+  $('details').textContent=label+' '+(i+1)+' / '+events.length+'　'+
+    (target.tick/data.hz).toFixed(3)+' 秒　法線速度 '+target.speed.toFixed(1)+
+    ' px/s　破砕しきい値の '+target.ratio.toFixed(2)+' 倍　第'+target.generation+'世代';
+  $('details').hidden=false;
+  focalPoint=target.point;
+  seek(target.tick);
+}
+let focalPoint=null, selection=null;
+$('toPair').onclick=()=>inspectSplit('pair');
+$('toFloor').onclick=()=>inspectSplit('floor');
+$('rings').onchange=draw;
+
+function drawBallCracks(run,x,y,w){
+  if(!run.ballCracks?.length)return;
+  const a=run.ballAngles[index], b=run.ballAngles[index+1]??a;
+  ctx.save();ctx.translate(x,y);ctx.rotate(a+(b-a)*w);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const hit of run.ballCracks){
+    if(hit.tick>tick)break;
+    hit.lines.forEach((line,i)=>{
+      const age=tick-hit.tick-i*3;
+      if(age<=0)return;
+      const path=new Path2D();path.moveTo(...line[0]);
+      for(let j=1;j<line.length && j<=age+1;j++){
+        const [u,v]=line[j-1],t=Math.min(1,age-j+1);
+        path.lineTo(u+t*(line[j][0]-u),v+t*(line[j][1]-v));
+      }
+      ctx.save();ctx.translate(.85,.25);
+      ctx.strokeStyle='#ffd391';ctx.lineWidth=i?.8:1.35;ctx.stroke(path);ctx.restore();
+      ctx.strokeStyle=i?'#752c20':'#471d1b';ctx.lineWidth=i?1.05:1.85;ctx.stroke(path);
+    });
+  }
+  ctx.restore();
+}
+
+function draw(){
+  if(!data)return;
+  if(selection && (tick!==selection.tick || !focalPoint)){
+    selection=null;$('details').hidden=true;
+  }
+  const {frames,polys,centers,events,params:p}=data;
+  while(index+1<frames.length && frames[index+1][0]<=tick)index++;
+  while(index>0 && frames[index][0]>tick)index--;
+  const f=frames[index], count=f.length/3-1;
+  const [name,color,edge]=materials[p.material];
+  ctx.fillStyle='#09111c';ctx.fillRect(0,0,1280,720);
+  ctx.save();
+  if(zoom){
+    const y=p.stack?Math.min(data.height-195,Math.max(225,f[2]+60)):330;
+    const [cx,cy]=focalPoint||[p.x,p.trial>=3?465:y];
+    ctx.translate(640,360);ctx.scale(2.5,2.5);ctx.translate(-cx,-Math.min(data.height-120,cy));
+  }else if(p.stack){
+    const scale=720/data.height;
+    ctx.translate(640*(1-scale),0);ctx.scale(scale,scale);
+  }
+  ctx.fillStyle='#253446';
+  for(let x=0;x<1280;x+=40)for(let y=2;y<data.height-78;y+=40)ctx.fillRect(x,y,2,2);
+  for(const [x,y,r,b] of data.blocks){
+    ctx.fillStyle='#202f40';ctx.fillRect(x,y,r-x,b-y);
+    ctx.fillStyle='#617189';ctx.fillRect(x,y,r-x,3);
+  }
+  if(p.gap){
+    data.tiles[index].forEach(([x,y,angle],i)=>{
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      ctx.fillStyle=i%2?'#bafa78':'#def4d1';
+      ctx.fillRect(-7.5,-44,15,88);
+      ctx.fillStyle='#35734b';ctx.fillRect(-7.5,-28,15,5);
+      ctx.restore();
+    });
+  }
+  paintPieces(data,f,count);
+  const roots=geometry(data).roots;
+  const moved=i=>roots[i].slot>=0 && roots[i].slot<count;
+  for(const [start,end,a,b,i,j] of data.cracks){
+    if(tick<=start || moved(i) || moved(j))continue;
+    const amount=Math.min(1,(tick-start)/(end-start));
+    ctx.beginPath();ctx.moveTo(...a);
+    ctx.lineTo(a[0]+amount*(b[0]-a[0]),a[1]+amount*(b[1]-a[1]));
+    ctx.strokeStyle='#0c1c2c';ctx.lineWidth=2.6;ctx.stroke();
+    ctx.strokeStyle=edge;ctx.lineWidth=1;ctx.stroke();
+  }
+  if(data.profiles){
+    const line=(points,stroke,width)=>{
+      ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);
+      ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();
+    };
+    ctx.setLineDash([12,8]);line(data.profiles[0],'#8a9ba9',3);ctx.setLineDash([]);
+    for(const x of [240,1040]){
+      ctx.beginPath();ctx.moveTo(x,374);ctx.lineTo(x-26,418);ctx.lineTo(x+26,418);
+      ctx.fillStyle='#637e99';ctx.fill();
+    }
+    line(data.profiles[index],edge,18);
+  }
+  drawDust();
+  const splits=updateSplits();
+  if(!p.trial && (!data.unload || tick<=data.unload)){
+  const next=frames[index+1] || f;
+  // Do not interpolate the restart between separate drops.
+  const w=next===f || (p.drops>1 && next[2]<f[2]-50)?0:(tick-f[0])/(next[0]-f[0]);
+  const bx=f[1]+w*(next[1]-f[1]),by=f[2]+w*(next[2]-f[2]);
+  const grad=ctx.createRadialGradient(bx-16,by-18,0,bx,by,48);
+  grad.addColorStop(0,'#ffe6ac');grad.addColorStop(.56,'#ff8043');grad.addColorStop(1,'#c63523');
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(bx,by,48,0,Math.PI*2);ctx.fill();
+  drawBallCracks(data,bx,by,w);
+  }
+  ctx.restore();
+  ctx.fillStyle=edge;ctx.font='bold 26px sans-serif';ctx.fillText(name+'   /   '+(p.trial?$('stack').querySelector('[value="-'+(10+p.trial)+'"]').textContent:'M '+p.mass),p.gap?690:40,60);
+  ctx.fillStyle='#e1e8ef';ctx.font='24px monospace';ctx.fillText(data.profiles?'変位 '+displacement(index)+' px':'破片  '+(count+splits)+' 片',970,60);
+  ctx.fillStyle='#a1b1c5';ctx.fillText(p.trial?'二次破砕 '+(p.secondary?'ON':'OFF'):p.gap?'DOMINO   /   '+p.gap+' px':'X '+p.x+'   V '+p.velocity+'   SEED '+p.seed,40,691);
+  ctx.fillStyle=edge;
+  if(p.stack && !zoom){
+    for(const [k,l] of data.levels.entries()){
+      const next=data.levels[k+1]?.start ?? data.polys.length;
+      const n=events.slice(0,count).filter(e=>e[1]>=l.start && e[1]<next).length;
+      ctx.fillStyle=materials[l.material][2];
+      ctx.fillText(materials[l.material][0],55,190+k*162);
+      ctx.fillText(n+' / '+(next-l.start),1070,190+k*162);
+    }
+  }
+  const returns=(data.returns||[]).filter(r=>r.tick<=tick);
+  const latest=returns.at(-1);
+  if(latest && tick-latest.tick<180){
+    ctx.fillStyle='#ffc288';
+    ctx.font='bold 24px sans-serif';
+    ctx.fillText('再衝突  '+returns.length+' 回目　'+Math.round(latest.speed)+' px/s',40,104);
+    ctx.fillText(latest.failed?'追加破砕':'分離なし',1040,104);
+  }
+  const hits=data.hits.filter(h=>h.tick<=tick);
+  const trial=Math.min(data.hits.length,Math.floor(tick/data.hz)+1);
+  const state=p.trial?(tick<data.contact?'接触前':splits?'二次破砕':'反発'):p.gap && f[2]<82?'連鎖衝突':hits.length<trial?'落下':count?'破片分離':data.cracks.some(c=>c[0]<=tick)?'亀裂':'反発';
+  if(p.drops>1)ctx.fillText(trial+' 回目   /   損傷 '+Math.round(data.hits[trial-1].damage*100)+'%',560,691);
+  ctx.fillText(data.profiles?(tick>data.unload?'除荷後':tick<data.contact?'落下':'曲げ'):state,1090,691);
+  if(p.secondary && !data.profiles && p.drops===1){
+    ctx.fillStyle='#ffba78';ctx.fillText('破片同士 '+$('pairCount').textContent,545,691);
+    ctx.fillStyle='#c5ff85';ctx.fillText('床 '+$('floorCount').textContent,830,691);
+  }
+  $('clock').textContent=(tick/data.hz).toFixed(3)+' s';
+  $('timeline').value=tick;
+}
+function displacement(i){return (data.profiles[i][13][1]-data.profiles[0][13][1]).toFixed(1)}
+function play(on){
+  playing=on;last=performance.now();$('play').textContent=on?'一時停止':'再生';
+}
+function seek(t){
+  play(false);tick=Math.min(duration,Math.max(0,t));draw();
+}
+function loop(now){
+  if(playing && data){
+    let rate=$('rate').value;
+    if(rate==='auto')rate=data.markers.some(t=>tick>=t-20 && tick<t+150) ? .125 : 1;
+    tick=Math.min(duration,tick+Math.max(0,Math.min(now-last,50))*data.hz*rate/1000);
+    draw();if(tick>=duration){if(recording)finishRecording();else play(false)}
+  }
+  last=now;requestAnimationFrame(loop);
+}
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',zoom);draw()};
+$('timeline').oninput=e=>{focalPoint=null;seek(+e.target.value)};
+$('hit').onclick=()=>{focalPoint=null;if(data)seek(data.markers.find(t=>t>tick) ?? data.markers[0])};
+$('back').onclick=()=>data && seek(data.frames[Math.max(0,index-1)][0]);
+$('next').onclick=()=>data && seek(data.frames[Math.min(index+1,data.frames.length-1)][0]);
+$('play').onclick=()=>{if(data){if(tick>=duration)tick=0;play(!playing)}};
+function download(text,mime,extension){
+  const p=data.params;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:mime}));
+  a.download=['impact',p.material,p.mass,p.x,p.velocity,p.seed,p.drops,p.stack,p.gap,p.trial,p.secondary].join('-')+extension;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('save').onclick=()=>{
+  if(data)download(JSON.stringify({...data,dust:+$('dust').value}),'application/json','.json');
+};
+let recorder=null, recording=false;
+const recordType=window.MediaRecorder && ctx.canvas.captureStream &&
+  ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+if(!recordType)$('record').hidden=true;
+function lockRecording(on){
+  recording=on;
+  for(const id of ['timeline','play','next','back','hit','load','run','rate','zoom','rings','toPair','toFloor','compare'])$(id).disabled=on;
+  if(!on)updateSplitControls();
+  $('record').textContent=on?'録画を終了':'動画保存';
+  $('record').setAttribute('aria-pressed',on);
+}
+function finishRecording(){
+  play(false);
+  if(recorder?.state==='recording')recorder.stop();
+}
+$('record').onclick=()=>{
+  if(recording){finishRecording();return}
+  if(!data || $('run').disabled)return;
+  const chunks=[];
+  let stream;
+  const reset=()=>{
+    stream?.getTracks().forEach(t=>t.stop());
+    recorder=null;
+    lockRecording(false);
+  };
+  try{
+    seek(0);
+    stream=ctx.canvas.captureStream(30);
+    recorder=new MediaRecorder(stream,{mimeType:recordType,videoBitsPerSecond:5500000});
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    recorder.onstop=()=>{
+      reset();
+      if(!chunks.length){$('status').textContent='動画を記録できませんでした。';return}
+      const type=recordType.split(';')[0];
+      download(new Blob(chunks,{type}),type,type==='video/mp4'?'.mp4':'.webm');
+      $('status').textContent='録画終了　'+(tick/data.hz).toFixed(3)+' 秒まで';
+    };
+    recorder.onerror=()=>{reset();$('status').textContent='録画に失敗しました。'};
+    recorder.start();lockRecording(true);play(true);
+    $('status').textContent='録画中　このタブを表示したままお待ちください';
+  }catch{
+    reset();$('status').textContent='このブラウザでは録画を開始できません。';
+  }
+};
+
+function note(){
+  const p=data.params;
+  const lines=['# Destruction 実験記録','',
+    '最上段の材質は'+materials[p.material][0]+'。球の相対質量は'+p.mass+'。',
+    p.gap?'ドミノ10枚、中心間隔 '+p.gap+' px。接触位置 '+data.hitX.toFixed(1)+' px。':'落下位置 '+p.x+' px、初速度 '+p.velocity+' px/s、分割シード '+p.seed+'。',
+    p.stack?'3段の連鎖破壊。中段は木材、最下段はコンクリート。下2段の強度係数 '+(p.stack/100).toFixed(2)+'。':'単板の落下試験。最大 '+p.drops+' 回、実際の落下は '+data.hits.length+' 回。',
+    '', '| 段 | 材質 | 分離数 | 分離開始 |','|---|---|---|---|'];
+  if(data.profiles){
+    lines.splice(2,lines.length,'曲げ試験（'+materials[p.material][0]+'）、質量 '+p.mass+'。','球を取り除いた時刻 1.5 s。4秒時点の中央変位 '+displacement(data.profiles.length-1)+' px。');
+  }
+  if(p.trial)lines.splice(2,lines.length,$('stack').querySelector('[value="-'+(10+p.trial)+'"]').textContent+'、材質は'+materials[p.material][0]+'。');
+  if(!p.trial)data.levels.forEach((layer,k)=>{
+    const end=data.levels[k+1]?.start ?? data.polys.length;
+    const events=data.events.filter(e=>e[1]>=layer.start && e[1]<end);
+    const time=events.length?(events[0][0]/data.hz).toFixed(3)+' s':'なし';
+    lines.push('| '+(k+1)+' | '+materials[layer.material][0]+' | '+events.length+' / '+(end-layer.start)+' | '+time+' |');
+  });
+  if(!data.profiles){
+    const {pair,floor}=geometry(data).causes;
+    lines.push('','二次破砕 '+(p.secondary?'ON':'OFF')+'。破片同士で '+pair.length+' 回、床で '+floor.length+' 回分割。');
+  }
+  for(const r of data.returns||[]){
+    lines.push('',(r.tick/data.hz).toFixed(3)+' 秒で再衝突。接触面に垂直な速度 '+r.speed.toFixed(1)+' px/s。'+(r.failed?'追加破砕あり。':'追加破砕なし。'));
+  }
+  lines.push('','## 再現条件','','```destruction-v1',JSON.stringify({...p,dust:+$('dust').value}),'```','',
+    '映像用の2D簡易モデルです。実物の強度や疲労寿命を示す数値ではありません。','');
+  return lines.join('\n');
+}
+$('noteSave').onclick=()=>{
+  if(data)download(note(),'text/markdown','.md');
+};
+function restore(p){
+  if(!p || !Object.hasOwn(materials,p.material))throw Error();
+  const beam=p.material==='elastic'||p.material==='plastic';
+  if(beam && (p.mass<8 || p.mass>36 || p.x!==640 || p.velocity!==0 || p.seed!==7 || p.drops!==1 || p.stack || p.gap))throw Error();
+  p.gap ??= 0;
+  p.trial ??= 0;
+  p.secondary ??= beam?1:0;
+  if(![0,1].includes(p.secondary) || ![0,1,2,3,4].includes(p.trial))throw Error();
+  if(p.trial && (beam || p.stack || p.gap || p.seed!==7 || p.drops!==1 || p.x!==640 || p.velocity!==0 || p.mass!==24))throw Error();
+  if(!Number.isInteger(p.gap) || (p.gap && (p.gap<24 || p.gap>46 || p.drops!==1 || p.stack || p.x!==640 || p.velocity)))throw Error();
+  const bounds={mass:[1,120],x:[300,980],seed:[0,9999],velocity:[0,800],drops:[1,8]};
+  for(const [k,[a,b]] of Object.entries(bounds)){
+    if(!Number.isInteger(p[k]) || p[k]<a || p[k]>b)throw Error();
+  }
+  if(![0,45,100].includes(p.stack) || (p.stack && p.drops!==1))throw Error();
+  if(offline && !presets.some(r=>Object.keys(r.params).every(k=>p[k]===r.params[k]))){
+    $('status').textContent='この条件は収録外です。計算版で読み込めます。';
+    return false;
+  }
+  material=beam?'glass':p.material;
+  $('secondary').checked=!!p.secondary;
+  if(offline)$('presetSeed').value=p.seed;
+  for(const k of ['stack','x','velocity','seed'])$(k).value=p[k];
+  if(p.trial)$('stack').value=-10-p.trial;
+  if(beam)$('stack').value=p.material==='elastic'?-2:-3;
+  if(!offline){$('mass').min=beam?8:1;$('mass').max=beam?36:120}
+  if(p.gap){$('stack').value=-1;$('gap').value=p.gap}
+  $('mass').value=offline?Math.max(0,masses.indexOf(p.mass)):p.mass;
+  $('drops').value=offline && p.drops>1?2:p.drops;
+  update();
+  return true;
+}
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file || recording || $('run').disabled)return;
+  try{
+    if(file.size>12000000)throw Error();
+    const text=await file.text();
+    const block=text.match(/^```destruction-v1\s*\n([^\n]+)\r?\n```/m);
+    const doc=JSON.parse(block?block[1]:text);
+    const p=block?doc:doc.params;
+    const amount=doc.dust ?? 100;
+    if(!Number.isInteger(amount) || amount<0 || amount>200 || amount%10)throw Error();
+    if(restore(p)){
+      $('dust').value=amount;
+      $('dustLevel').value=amount+'%';
+      await run();
+    }
+  }catch{
+    $('status').textContent='実験条件を読めません。保存したMD・JSONを確認してください。';
+  }
+};
+function updateSplitControls(){
+  $('counts').hidden=!!data.profiles;
+  $('compare').textContent=data.params.secondary?'同時刻で OFF に切替':'同時刻で ON に切替';
+  const {pair,floor}=geometry(data).causes;
+  $('toPair').disabled=!pair.length;
+  $('toFloor').disabled=!floor.length;
+}
+let alternate=null;
+$('compare').onclick=()=>run(true);
+async function run(compare=false){
+  if(recording || $('run').disabled || !$('seed').reportValidity())return;
+  update();
+  const p=compare?{...data.params,secondary:1-data.params.secondary}:params();
+  const previous=data, position=tick;
+  play(false);$('compare').disabled=true;$('run').disabled=true;$('load').disabled=true;$('status').textContent='計算中…';
+  try{
+    if(compare && alternate && matches(alternate,p))data=alternate;
+    else if(offline)data=await unpack(presets.find(r=>matches(r,p)));
+    else{
+      const response=await fetch('/api/run?'+new URLSearchParams(p));
+      if(!response.ok)throw Error();
+      data=await response.json();
+    }
+    alternate=compare?previous:null;
+    if(compare){
+      // Keep pending changes to unrelated controls intact.
+      $('secondary').checked=!!p.secondary;
+    }else focalPoint=null;
+    selection=null;$('details').hidden=true;
+    updateSplitControls();
+    duration=data.frames.at(-1)[0];$('timeline').max=duration;
+    $('hit').textContent=data.markers.length>1?'次の衝突':'衝突へ';
+    $('status').textContent='初回衝突 '+(data.contact/data.hz).toFixed(3)+' 秒　分離 '+data.events.length+' / '+data.polys.length;
+    if(p.trial)$('status').textContent='接触 '+(data.contact/data.hz).toFixed(3)+' 秒　'+data.polys.length+' → '+(data.polys.length+data.splits.length)+' 片';
+    if(data.returns?.length)$('status').textContent+='　再衝突 '+data.returns.length+' 回';
+    if(data.profiles){
+      $('hit').textContent='衝突・除荷';
+      $('status').textContent='4秒時点の中央変位 '+displacement(data.profiles.length-1)+' px';
+    }
+    particles=emitDust(data);
+    index=0;seek(compare?position:0);if(!compare && !$('physicsLab').hidden)play(true);
+  }catch(e){$('status').textContent='読み込み失敗。サーバーの起動を確認してください。'}
+  finally{$('compare').disabled=false;$('run').disabled=false;$('load').disabled=false}
+}
+function showType(on){
+  if(recording)return;
+  const view=$('typeFrame');
+  play(false);
+  $('physicsLab').hidden=on;view.hidden=!on;
+  $('typeTab').setAttribute('aria-pressed',on);
+  $('physicsTab').setAttribute('aria-pressed',!on);
+  if(on && !view.hasAttribute('srcdoc')){
+    view.onload=()=>{
+      const content=view.contentDocument.querySelector('main');
+      if(!content)return;
+      new ResizeObserver(()=>view.style.height=(content.offsetHeight+4)+'px').observe(content);
+    };
+    view.srcdoc=view.dataset.source;
+  }else if(!on)view.contentWindow?.pause?.();
+}
+$('physicsTab').onclick=()=>showType(false);
+$('typeTab').onclick=()=>showType(true);
+$('run').onclick=()=>run();update();run();requestAnimationFrame(loop);
+</script>
+</html>

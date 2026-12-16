@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字破砕 · Destruction</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1116;color:#e7edf5;font:14px system-ui,sans-serif}
+main{max-width:1440px;margin:auto;padding:3vw}
+header,footer,.row,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin:0 0 22px;font-size:20px;font-weight:bold}
+small,output,time{font:13px monospace;margin-left:auto;color:#acbdd1}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 294px;gap:18px;align-items:start}
+section,aside{border:1px solid #313941;border-radius:14px;background:#151c24;overflow:hidden}
+aside,.panel{padding:18px}
+button,select,input:not([type=range],[type=checkbox]){background:#222d39;border:1px solid #3b4652;border-radius:7px;font:inherit;color:inherit;padding:9px 11px;min-width:0}
+button,select,input[type=range],input[type=color]{cursor:pointer}
+button:hover,select:hover{border-color:#bdff72}
+#toggle{background:#bdff72;color:#11200c;font-weight:bold;min-width:78px}
+label{color:#bbc9d7;font-size:13px;margin-bottom:8px}
+input{accent-color:#bdff72}
+input[type=range],#word{width:100%;margin:0 0 15px}
+#word{font-size:22px;font-weight:bold}
+select,input[type=color]{margin-left:auto}
+input[type=color]{height:34px;flex:1}
+canvas{width:100%;display:block;cursor:crosshair;background:repeating-conic-gradient(#24313d 0 25%,#19222b 0 50%) 0/24px 24px}
+p{color:#a9b8c9;font-size:13px;line-height:1.7}
+footer{margin-top:14px}#info{color:#bdff72}
+#origin{position:relative}
+#pin{position:absolute;pointer-events:none;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;width:17px;height:17px;box-shadow:0 0 0 1px #152639,inset 0 0 0 1px #152639}
+@media(max-width:840px){.layout{grid-template-columns:minmax(0,1fr)}.panel{padding:12px}button{font-size:13px}}
+</style>
+<main>
+<header>文字破砕 <small>TYPE FX　/　01</small></header>
+<div class="layout">
+<div>
+<section>
+<div id="origin"><canvas width="1280" height="720" aria-label="文字破砕のプレビュー"></canvas><span id="pin" hidden></span></div>
+<div class="panel">
+<input id="seek" type="range" min="0" max="120" value="0" aria-label="フレーム">
+<div class="row"><button id="toggle">再生</button><button id="reset">最初から再生</button><button id="peak">破砕へ</button>
+<label><input id="reverse" type="checkbox">逆再生</label><time id="clock"></time></div>
+<p>画面をクリックして破砕の起点を指定できます。逆再生では破片が集まって文字に戻ります。</p>
+<div class="row"><button id="save">設定保存</button><button id="load">設定読込</button><input hidden type="file" id="file" accept=".json,.md">
+<button id="still">PNG 保存</button><button id="sequence">連番 PNG</button></div>
+</div>
+</section>
+<footer><span id="info" role="status"></span><small>1280 × 720　/　30 fps　/　4 s</small></footer>
+</div>
+<aside>
+<label for="word">テキスト</label>
+<input id="word" maxlength="32" value="破砕" autocomplete="off">
+<label>書体<select id="font"><option value="sans">ゴシック</option><option value="serif">明朝</option></select></label>
+<label>動き<select id="mode"><option value="burst">放射状</option><option value="sweep">左から崩壊</option><option value="rise">浮遊・拡散</option></select></label>
+<label>文字色<input type="color" id="ink" value="#baff66"></label>
+<label>背景色<input type="color" id="bg" value="#101624"></label>
+<label><input type="checkbox" id="alpha">背景を透明にする</label>
+<label for="density">破片の細かさ<output id="count"></output></label>
+<input id="density" type="range" min="12" max="54" value="30">
+<label for="power">飛散の強さ<output id="strength"></output></label>
+<input id="power" type="range" min="25" max="200" step="5" value="100">
+<label for="start">開始時間<output id="delay"></output></label>
+<input id="start" type="range" min="0" max="45" step="3" value="24">
+<div class="row"><button id="shuffle">割れ方を変える</button><button id="center">中央へ</button></div>
+</aside>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id), screenCanvas=document.querySelector('canvas');
+const ctx=screenCanvas.getContext('2d'), W=1280,H=720, fps=30;
+const layer=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const source=layer(W,H), brush=source.getContext('2d',{willReadFrequently:true});
+let seed=7, ox=640, oy=360, pieces=[], frame=0, playing=false, busy=false, started=0;
+function randomStream(s){
+  return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296};
+}
+function rebuild(){
+  const word=el('word').value.trim(), random=randomStream(seed);
+  const font=el('font').value==='sans'?'"Noto Sans CJK JP","Yu Gothic",sans-serif':'"Noto Serif CJK JP","Yu Mincho",serif';
+  brush.clearRect(0,0,W,H);
+  brush.font='900 300px '+font;
+  const m=brush.measureText(word);
+  const size=Math.min(450,300*1100/Math.max(1,m.width),300*380/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent));
+  brush.font='900 '+size+'px '+font;
+  const metrics=brush.measureText(word);
+  brush.fillStyle=el('ink').value;
+  brush.fillText(word,(W-metrics.width)/2,(H+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2);
+  // Assign each ink pixel to exactly one jittered Voronoi cell. This keeps
+  // antialiased edges and the counters of glyphs intact, without clip seams.
+  const image=brush.getImageData(0,0,W,H), pixels=new Uint32Array(image.data.buffer);
+  const step=W/+el('density').value, nx=Math.ceil(W/step),ny=Math.ceil(H/step);
+  const cells=Array.from({length:nx*ny},(_,i)=>({
+    x:(i%nx+.06+.88*random())*step,y:(Math.floor(i/nx)+.06+.88*random())*step,
+    left:W,top:H,right:0,bottom:0,ids:[]
+  }));
+  for(let i=0;i<pixels.length;i++){
+    if(!image.data[4*i+3])continue;
+    const x=i%W,y=Math.floor(i/W),gx=Math.floor(x/step),gy=Math.floor(y/step);
+    let best=Infinity,cell;
+    for(let r=Math.max(0,gy-2);r<=Math.min(gy+2,ny-1);r++){
+      for(let c=Math.max(0,gx-2);c<=Math.min(gx+2,nx-1);c++){
+        const site=cells[r*nx+c],d=(x-site.x)**2+(y-site.y)**2;
+        if(d<best){best=d;cell=site}
+      }
+    }
+    cell.ids.push(i);cell.left=Math.min(cell.left,x);cell.right=Math.max(cell.right,x);
+    cell.top=Math.min(cell.top,y);cell.bottom=Math.max(cell.bottom,y);
+  }
+  pieces=[];
+  for(const cell of cells){
+    const {left,top,right,bottom,ids}=cell;
+    if(!ids.length)continue;
+    const w=right-left+1,h=bottom-top+1,tile=layer(w,h),g=tile.getContext('2d');
+    const im=g.createImageData(w,h),rgba=new Uint32Array(im.data.buffer);
+    for(const i of ids)rgba[(Math.floor(i/W)-top)*w+i%W-left]=pixels[i];
+    g.putImageData(im,0,0);
+    const x=left+w/2,y=top+h/2,dx=x-ox,dy=y-oy;
+    const angle=Math.atan2(dy,dx)+(random()-.5)*.75;
+    const speed=(230+random()*510)*(1.25-Math.min(1,Math.hypot(dx,dy)/950)*.55);
+    const mode=el('mode').value;
+    const delay=mode==='sweep'?x/W*.95:Math.hypot(dx,dy)/1500;
+    pieces.push({tile,x,y,w,h,delay:delay+random()*.055,
+      vx:mode==='sweep'?80+random()*260:Math.cos(angle)*speed,
+      vy:mode==='rise'?-speed:mode==='sweep'?-random()*220:Math.sin(angle)*speed-105,
+      spin:(random()-.5)*10,tilt:random()*6,fade:1.1+random()*.68});
+  }
+  el('count').value=pieces.length+' 片';
+  el('info').textContent=word?'起点　'+ox+' × '+oy+'　 /　シード '+seed:'文字を入力してください';
+  el('pin').style.left=ox/W*100+'%';el('pin').style.top=oy/H*100+'%';
+  draw(frame);
+}
+function draw(f){
+  frame=f;
+  const t=((el('reverse').checked?120-f:f)-Number(el('start').value))/fps;
+  const power=Number(el('power').value)/100;
+  ctx.clearRect(0,0,W,H);
+  if(!el('alpha').checked){ctx.fillStyle=el('bg').value;ctx.fillRect(0,0,W,H)}
+  if(t<=0)ctx.drawImage(source,0,0);
+  else for(const p of pieces){
+    const a=t-p.delay;
+    if(a<=0){ctx.drawImage(p.tile,p.x-p.w/2,p.y-p.h/2);continue}
+    if(a>=p.fade)continue;
+    const travel=power*(1-Math.exp(-.74*a))/.74;
+    const x=p.x+p.vx*travel, y=p.y+p.vy*travel+(el('mode').value==='rise'?-95:480)*a*a;
+    if(x< -160||x>W+160||y< -160||y>H+160)continue;
+    ctx.save();ctx.translate(x,y);ctx.rotate(p.spin*a);
+    ctx.scale(Math.cos(a*p.tilt),1);
+    ctx.globalAlpha=Math.min(1,(p.fade-a)*2.4);
+    ctx.drawImage(p.tile,-p.w/2,-p.h/2);ctx.restore();
+  }
+  el('seek').value=f;el('clock').textContent=(f/fps).toFixed(2)+' / 4.00 s';
+  el('strength').value=el('power').value+'%';el('delay').value=(+el('start').value/fps).toFixed(1)+' s';
+}
+function pause(){playing=false;el('toggle').textContent='再生'}
+function toggle(){
+  if(playing){pause();return}
+  if(frame>=120)draw(0);
+  started=performance.now()-frame*1000/fps;
+  playing=true;el('toggle').textContent='停止';el('pin').hidden=true;
+}
+function animate(now){
+  if(playing){
+    const f=Math.min(120,Math.max(0,Math.floor((now-started)*fps/1000)));
+    if(f!==frame)draw(f);
+    if(f===120)pause();
+  }
+  requestAnimationFrame(animate);
+}
+function peak(){
+  pause();
+  const delay=el('mode').value==='sweep'?.58:Math.hypot(ox-640,oy-360)/1500+.22;
+  const f=+el('start').value+Math.round(delay*fps);
+  draw(el('reverse').checked?120-f:f);
+}
+function point(x,y){
+  ox=x;oy=y;rebuild();peak();el('pin').hidden=false;
+}
+screenCanvas.onclick=e=>{
+  if(busy)return;
+  const r=screenCanvas.getBoundingClientRect();
+  point(Math.round((e.clientX-r.left)*W/r.width),Math.round((e.clientY-r.top)*H/r.height));
+};
+el('center').onclick=()=>point(640,360);
+el('toggle').onclick=toggle;
+el('reset').onclick=()=>{pause();draw(0);toggle()};
+el('peak').onclick=peak;
+el('seek').oninput=e=>{pause();draw(+e.target.value)};
+el('shuffle').onclick=()=>{seed=(seed+1)%10000;rebuild();peak()};
+for(const id of ['word','font','ink','density','mode']){
+  el(id).oninput=()=>{
+    pause();rebuild();
+    if(['word','font','ink'].includes(id))draw(el('reverse').checked?120:0);else peak();
+  };
+}
+for(const id of ['power','start','bg','alpha','reverse']){
+  el(id).oninput=()=>{pause();if(id==='reverse')draw(120-frame);
+    else if(id==='power'||id==='start')peak();else draw(frame)};
+}
+function download(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+const fields=['word','font','mode','density','power','start','ink','bg','alpha','reverse'];
+function settings(){
+  const p={version:'type-fx-1',seed,ox,oy};
+  for(const k of fields)p[k]=el(k).type==='checkbox'?el(k).checked:el(k).value;
+  return p;
+}
+function restore(p){
+  if(p.version!=='type-fx-1')throw Error();
+  for(const [v,max] of [[p.ox,W],[p.oy,H],[p.seed,9999]])
+    if(!Number.isInteger(v)||v<0||v>max)throw Error();
+  for(const k of fields){
+    const v=p[k],input=el(k).cloneNode(true);
+    if(input.type==='checkbox'){if(typeof v!=='boolean')throw Error();continue}
+    if(typeof v!=='string'||v.length>32)throw Error();
+    input.value=v;if(input.value!==v||!v)throw Error();
+  }
+  pause();({seed,ox,oy}=p);
+  for(const k of fields)el(k)[el(k).type==='checkbox'?'checked':'value']=p[k];
+  rebuild();peak();
+}
+el('save').onclick=()=>{
+  const doc='# Destruction 文字破砕\n\n~~~type-fx-1\n'+JSON.stringify(settings())+'\n~~~\n';
+  download(new Blob([doc],{type:'text/markdown'}),'type-fx.md');
+};
+el('load').onclick=()=>el('file').click();
+el('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;e.target.value='';
+  try{
+    if(file.size>100000)throw Error();
+    const s=await file.text();
+    if(!busy)restore(JSON.parse(s.match(/^~~~type-fx-1\r?\n([^\n]+)/m)?.[1]??s));
+  }catch{el('info').textContent='文字破砕の設定を読み込めませんでした'}
+};
+function png(){return new Promise((resolve,reject)=>screenCanvas.toBlob(b=>b?resolve(b):reject(Error())))}
+el('still').onclick=async()=>{pause();download(await png(),'type-'+frame+'.png')};
+// PNG data is already compressed. Store it directly in a ZIP archive.
+const crcTable=Uint32Array.from({length:256},(_,c)=>{
+  for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);
+  return c;
+});
+function zipEntry(bytes,name,offset){
+  let crc=0xffffffff;
+  for(const v of bytes)crc=(crc>>>8)^crcTable[(crc^v)&255];
+  const key=new TextEncoder().encode(name);
+  function header(central){
+    const out=new Uint8Array((central?46:30)+key.length),view=new DataView(out.buffer);
+    let i=0;
+    function put(v,n=2){if(n===2)view.setUint16(i,v,true);else view.setUint32(i,v,true);i+=n}
+    put(central?0x02014b50:0x04034b50,4);if(central)put(20);
+    put(20);put(0);put(0);put(0);put(33);put(~crc,4);
+    put(bytes.length,4);put(bytes.length,4);put(key.length);put(0);
+    if(central){put(0);put(0);put(0);put(0,4);put(offset,4)}
+    out.set(key,i);return out;
+  }
+  return [header(false),header(true)];
+}
+el('sequence').onclick=async()=>{
+  if(busy||!pieces.length)return;
+  busy=true;pause();el('pin').hidden=true;
+  const saved=frame,blocks=[],directory=[];
+  const controls=document.querySelectorAll('button,input,select');
+  controls.forEach(e=>e.disabled=true);
+  let offset=0;
+  try{
+    for(let i=0;i<120;i++){
+      draw(i);el('info').textContent='書き出し中　'+(i+1)+' / 120';
+      const bytes=new Uint8Array(await (await png()).arrayBuffer());
+      const [local,entry]=zipEntry(bytes,'type-'+String(i).padStart(4,'0')+'.png',offset);
+      blocks.push(local,bytes);directory.push(entry);offset+=local.length+bytes.length;
+    }
+    const end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);end.setUint16(8,120,true);end.setUint16(10,120,true);
+    end.setUint32(12,directory.reduce((n,b)=>n+b.length,0),true);end.setUint32(16,offset,true);
+    download(new Blob([...blocks,...directory,end],{type:'application/zip'}),'type-fx-30fps.zip');
+    el('info').textContent='120フレームを書き出しました';
+  }catch{el('info').textContent='書き出しに失敗しました'}
+  finally{busy=false;controls.forEach(e=>e.disabled=false);draw(saved)}
+};
+rebuild();peak();requestAnimationFrame(animate);
+</script>
+</html>
