@@ -248,6 +248,20 @@ class Scene:
                     for p in (tuple(tile.local_to_world(c)) for c in corners)
                 ]
                 tile_fill = "#bdff72" if i % 2 == 0 else "#e8f6d7"
+                velocity = tile.velocity
+                if velocity.length > 40:
+                    # Tapered afterimage behind the falling tile.
+                    head = tile.position
+                    tail = head - velocity * 0.06
+                    fill_rgb = ImageColor.getrgb(tile_fill)
+                    for t, width in ((0.0, 5), (0.4, 3), (0.75, 2)):
+                        a = tail + (head - tail) * t
+                        b = tail + (head - tail) * (t + 0.3)
+                        d.line(
+                            (a.x * s, a.y * s, b.x * s, b.y * s),
+                            mix(INK, fill_rgb, 0.25 + 0.3 * t),
+                            width * s,
+                        )
                 if s == 1:
                     d.polygon(tile_pts, tile_fill, "#28404b")
                 else:
