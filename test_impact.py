@@ -143,6 +143,20 @@ class FractureTests(unittest.TestCase):
         self.assertGreater(sum(studio["Fresh surface"]), sum(studio["Core"]))
         self.assertLess(sum(studio["Inner glaze"]), sum(studio["Glaze"]))
 
+    def test_studio_props(self):
+        from pathlib import Path
+
+        from palette import STUDIO_PROPS
+
+        self.assertEqual(set(STUDIO_PROPS), {"floor", "steel", "stripe", "orange"})
+        for value in STUDIO_PROPS.values():
+            self.assertEqual(len(value), 3)
+            self.assertTrue(all(0 <= v <= 1 for v in value))
+        # studio.py reads every prop from the palette (bpy is not importable).
+        source = Path("studio.py").read_text()
+        for name in STUDIO_PROPS:
+            self.assertIn(f'STUDIO_PROPS["{name}"]', source)
+
     def test_shared_material_palette(self):
         import json
 

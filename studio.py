@@ -7,7 +7,7 @@ from pathlib import Path
 import bpy as b
 from mathutils import Vector
 
-from palette import studio_materials
+from palette import STUDIO_PROPS, studio_materials
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 data = json.loads(Path(args[0]).read_text())
@@ -41,10 +41,10 @@ def surface(name, color, rough=0.35, metal=0):
 
 
 studio = studio_materials()
-floor = surface("Slate", (0.027, 0.041, 0.07), 0.54)
-steel = surface("Brushed steel", (0.11, 0.16, 0.24), 0.29, 0.65)
-stripe = surface("Inlay", (0.59, 0.85, 0.88), 0.32, 0.32)
-orange = surface("Vermilion", (0.98, 0.094, 0.014), 0.23, 0.15)
+floor = surface("Slate", STUDIO_PROPS["floor"], 0.54)
+steel = surface("Brushed steel", STUDIO_PROPS["steel"], 0.29, 0.65)
+stripe = surface("Inlay", STUDIO_PROPS["stripe"], 0.32, 0.32)
+orange = surface("Vermilion", STUDIO_PROPS["orange"], 0.23, 0.15)
 blue = surface("Glaze", studio["Glaze"], 0.2, 0.24)
 edge = surface("Core", studio["Core"], 0.34, 0.18)
 fresh = surface("Fresh surface", studio["Fresh surface"], 0.19, 0.16)

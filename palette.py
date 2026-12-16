@@ -58,6 +58,15 @@ def srgb_linear(hex_color):
     return tuple(round(channel(value >> shift & 255), 4) for shift in (16, 8, 0))
 
 
+# Linear RGB props for the 3D studio: floor, steel, inlay stripe, ball.
+STUDIO_PROPS = {
+    "floor": (0.027, 0.041, 0.07),
+    "steel": (0.11, 0.16, 0.24),
+    "stripe": (0.59, 0.85, 0.88),
+    "orange": (0.98, 0.094, 0.014),
+}
+
+
 def studio_materials():
     """Blender material colours for the 3D export, derived from the glass."""
     fill, edge = MATERIALS["glass"][1], MATERIALS["glass"][2]
