@@ -195,20 +195,38 @@ class Scene:
                         s,
                     )
         if sim.secondary:
-            # Fast floor contacts raise a short-lived dust puff.
-            for t, ident, _, point, _ in sim.secondary.landings:
+            # Fast floor contacts raise a short-lived puff whose look follows
+            # the material: glass glints, wood splinters, concrete powder.
+            for t, ident, _, point, _, material in sim.secondary.landings:
                 age = sim.tick - t
                 if not 0 <= age < 24:
                     continue
                 k = age / 24
                 rng = random.Random(t * 31 + ident)
-                for _ in range(7):
+                fade = (1 - k) * 0.7
+                if material == "wood":
+                    for _ in range(7):
+                        px = point[0] + rng.uniform(-16, 16) * (0.4 + k)
+                        py = point[1] - rng.uniform(2, 16) * (0.4 + k)
+                        dx = rng.uniform(-5, 5) * (1 + k)
+                        dy = rng.uniform(-4, 4) * (1 + k)
+                        d.line(
+                            (px * s, py * s, (px + dx) * s, (py + dy) * s),
+                            mix(INK, (196, 132, 74), fade),
+                            max(1, round(s)),
+                        )
+                    continue
+                if material == "glass":
+                    colour, count, scale = (214, 250, 255), 9, 0.75
+                else:
+                    colour, count, scale = (188, 186, 178), 7, 1.35
+                for _ in range(count):
                     px = point[0] + rng.uniform(-18, 18) * (0.4 + k)
                     py = point[1] - rng.uniform(2, 18) * (0.4 + k)
-                    radius = (1.6 + rng.uniform(0, 2)) * (1 + 1.5 * k) * s
+                    radius = (1.4 + rng.uniform(0, 2)) * scale * (1 + 1.5 * k) * s
                     d.ellipse(
                         (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
-                        fill=mix(INK, (196, 188, 170), (1 - k) * 0.7),
+                        fill=mix(INK, colour, fade),
                     )
         if isinstance(sim, Domino):
             w, h = sim.size

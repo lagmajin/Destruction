@@ -208,6 +208,7 @@ class Secondary:
                     first.root,
                     tuple(round(v, 2) for v in p),
                     round(speed, 2),
+                    first.material,
                 )
             )
             self.landed.add(first.id)
