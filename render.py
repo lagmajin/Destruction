@@ -77,6 +77,60 @@ class Scene:
                 )
         self.local = [p.get_vertices() for p in sim.parts]
 
+    def _separation_dust(self, d, s):
+        """Puffs at wave releases and secondary splits, tinted by material."""
+        sim = self.sim
+        for t, i, cause in sim.events:
+            if cause == "wave":
+                self._puff(d, sim.parts[i].body.position, sim.material, sim.tick - t, i, s)
+        if not sim.secondary:
+            return
+        for split in sim.secondary.splits:
+            child = split["children"][0]
+            offset = child - sim.secondary.roots
+            material = (
+                sim.secondary.children[offset].material
+                if 0 <= offset < len(sim.secondary.children)
+                else sim.material
+            )
+            self._puff(d, split["point"], material, sim.tick - split["tick"], child, s)
+
+    @staticmethod
+    def _puff(d, point, material, age, ident, s):
+        if not 0 <= age < 22:
+            return
+        rng = random.Random(ident * 131 + 17)
+        k = age / 22
+        fade = (1 - k) * 0.75
+        if material == "wood":
+            colour = mix(INK, (196, 132, 74), fade)
+            for _ in range(6):
+                angle = rng.uniform(0, 2 * math.pi)
+                dist = rng.uniform(1.5, 4.0) * age
+                px = point[0] + math.cos(angle) * dist
+                py = point[1] + math.sin(angle) * dist
+                dx, dy = math.cos(angle) * 3, math.sin(angle) * 3
+                d.line(
+                    (px * s, py * s, (px + dx) * s, (py + dy) * s),
+                    colour,
+                    max(1, round(s)),
+                )
+            return
+        if material == "glass":
+            colour, base = (214, 250, 255), 1.6
+        else:
+            colour, base = (188, 186, 178), 2.4
+        for _ in range(7):
+            angle = rng.uniform(0, 2 * math.pi)
+            dist = rng.uniform(1.0, 3.2) * age
+            px = point[0] + math.cos(angle) * dist
+            py = point[1] + math.sin(angle) * dist
+            radius = base * (1 - k * 0.5) * s
+            d.ellipse(
+                (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
+                fill=mix(INK, colour, fade),
+            )
+
     def frame(self):
         sim = self.sim
         s = self.ss
@@ -242,6 +296,7 @@ class Scene:
                         (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
                         fill=mix(INK, colour, fade),
                     )
+        self._separation_dust(d, s)
         if isinstance(sim, Domino):
             w, h = sim.size
             corners = [
