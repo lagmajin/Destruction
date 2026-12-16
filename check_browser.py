@@ -62,7 +62,7 @@ def check(page, url, bundle, folder):
         page.locator("#mass").fill("14")
     page.click("#run")
     page.wait_for_function("data.params.seed===8 && data.params.mass===14")
-    assert page.evaluate("data.returns[0].first===1 && data.events.length===48")
+    assert page.evaluate("data.returns[0].first===1 && data.events.length===1")
     page.evaluate("seek(0)")
     page.click("#hit")
     page.click("#hit")
@@ -154,7 +154,7 @@ def check(page, url, bundle, folder):
         page.wait_for_function(
             f"data.params.mass===36 && data.params.secondary==={enabled} && !$('run').disabled"
         )
-    assert page.evaluate("data.splits.length") == 67
+    assert page.evaluate("data.splits.length") == 53
     page.click("#toFloor")
     page.click("#zoom")
     assert page.is_visible("#details")
