@@ -24,6 +24,8 @@ class Beam:
         self.tick = 0
         self.contact = None
         self.yield_angle = yield_angle
+        # A hinge that keeps yielding past this plastic rotation tears apart.
+        self.rupture_angle = yield_angle * 6
         self.blocks = [
             (0, 642, 1280, 720),
             (185, 374, 274, 642),
@@ -45,6 +47,8 @@ class Beam:
         self.circle = ball
         self.segments = []
         self.joints = []
+        self.links = []
+        self.plastic = []
         self.width = 32
         self.thickness = 18
         for i in range(26):
@@ -64,6 +68,8 @@ class Beam:
                 stop = pm.RotaryLimitJoint(prev, body, -0.45, 0.45)
                 s.add(pin, spring, stop)
                 self.joints.append(spring)
+                self.links.append((pin, spring, stop))
+                self.plastic.append(0.0)
             self.segments.append(body)
         # A pin on the left and an end slider admit geometric shortening.
         s.add(pm.PivotJoint(s.static_body, self.segments[0], (240, 365)))
@@ -91,12 +97,19 @@ class Beam:
     def _integrate(self):
         for _ in range(4):
             self.space.step(1 / (4 * HZ))
-        for joint in self.joints:
+        for k, joint in enumerate(self.joints):
+            if joint is None:
+                continue
             # Chipmunk defines the relative angle as A minus B.
             delta = joint.a.angle - joint.b.angle - joint.rest_angle
             excess = abs(delta) - self.yield_angle
             if excess > 0:
                 joint.rest_angle += math.copysign(excess * 0.28, delta)
+                self.plastic[k] += excess * 0.28
+                # Fully yielded hinges separate, leaving two free halves.
+                if self.plastic[k] > self.rupture_angle:
+                    self.space.remove(*self.links[k])
+                    self.joints[k] = None
 
     def step(self):
         if self.tick == self.unload:
