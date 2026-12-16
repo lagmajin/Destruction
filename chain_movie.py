@@ -63,6 +63,8 @@ def draw(sim):
             age = sim.tick - layer.events[0][0]
             if age < 70:
                 d.line((128, 298 + offset, 128, 382 + offset), ACCENT, 6)
+    if any(getattr(layer, "arrival", {}) for layer in [sim, *sim.lower]):
+        Scene._stress_legend(d, 1)
     # Separation dust for every storey, tinted by that storey's material.
     for level, layer in enumerate([sim, *sim.lower]):
         for t, i, _ in layer.events:
