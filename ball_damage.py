@@ -79,6 +79,13 @@ class BallDamage:
     def paint(self, draw, sim, x, y, scale=1):
         rot = scale * complex(math.cos(sim.ball.angle), math.sin(sim.ball.angle))
         for hit in self.cracks:
+            # Stronger impulses cut wider, brighter cracks.
+            heat = min(1.0, hit.get("impulse", 2100) / 6000)
+            glow = 0.7 + 0.9 * heat
+            halo = tuple(
+                round(a + (b - a) * heat)
+                for a, b in zip((110, 58, 28), (255, 190, 120))
+            )
             for i, line in enumerate(hit["lines"]):
                 n = 1 + max(0, sim.tick - hit["tick"] - i * 3)
                 pts = [complex(a, b) * rot for a, b in line[:n]]
@@ -87,16 +94,16 @@ class BallDamage:
                 # Warm halo first: a wide, dimmer line under the bright core.
                 draw.line(
                     [(x + p.real, y + p.imag) for p in pts],
-                    "#a55a2c",
-                    max(1, round(scale * (3.2 if i == 0 else 2.0))),
+                    halo,
+                    max(1, round(scale * (3.2 if i == 0 else 2.0) * glow)),
                 )
                 draw.line(
                     [(x + p.real + scale, y + p.imag) for p in pts],
                     "#ffcc83",
-                    max(1, round(scale)),
+                    max(1, round(scale * (0.7 + 0.8 * heat))),
                 )
                 draw.line(
                     [(x + p.real, y + p.imag) for p in pts],
                     "#54231e",
-                    max(1, round(scale * (1 if i else 1.65))),
+                    max(1, round(scale * (1 if i else 1.65) * (0.75 + 0.7 * heat))),
                 )
