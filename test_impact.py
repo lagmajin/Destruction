@@ -127,6 +127,22 @@ class FractureTests(unittest.TestCase):
     def test_reproducible(self):
         self.assertEqual(run(Impact(seed=10)).events, run(Impact(seed=10)).events)
 
+    def test_shared_material_palette(self):
+        from PIL import ImageColor
+
+        from lab import page
+        from palette import MATERIALS
+        from render import MATERIAL_EDGE, PALETTE
+
+        for name, (_, fill, edge) in MATERIALS.items():
+            self.assertEqual(PALETTE[name][0], ImageColor.getrgb(fill))
+            self.assertEqual(PALETTE[name][1], edge)
+            self.assertEqual(MATERIAL_EDGE[name], edge)
+        # The served page carries the same table for the browser.
+        html = page([])
+        for name, (label, fill, edge) in MATERIALS.items():
+            self.assertIn(f'"{name}":["{label}","{fill}","{edge}"]', html)
+
     def test_material_response(self):
         counts = [len(run(Impact(material=m)).detached) for m in MATERIALS]
         self.assertEqual(len(set(counts)), 3)

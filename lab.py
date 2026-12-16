@@ -15,6 +15,7 @@ from cascade import Cascade
 from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
+from palette import MATERIALS as MATERIAL_STYLES
 from playback import SecondaryTracks, flatten_fields, pose
 
 ROOT = Path(__file__).parent
@@ -212,11 +213,16 @@ def simulate(params, stride=8):
 
 
 def page(presets):
+    materials = {name: list(style) for name, style in MATERIAL_STYLES.items()}
     return (
         (ROOT / "lab.html")
         .read_text()
         .replace("<!--TYPEFX-->", html.escape((ROOT / "lettering.html").read_text()))
         .replace("/*PRESETS*/[]", json.dumps(presets, separators=(",", ":")))
+        .replace(
+            "/*MATERIALS*/{}",
+            json.dumps(materials, ensure_ascii=False, separators=(",", ":")),
+        )
     )
 
 

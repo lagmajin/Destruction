@@ -117,7 +117,7 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 <script>
 const presets=/*PRESETS*/[], offline=presets.length>0;
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
-const materials={elastic:['弾性','#68c3e3','#7fe6fc'],plastic:['塑性','#a5ca71','#c0f980'],glass:['ガラス','#38bbdb','#adf6ff'],wood:['木材','#b4743c','#ffd294'],concrete:['コンクリート','#8995a3','#d5dce3']};
+const materials=/*MATERIALS*/{};
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
