@@ -29,3 +29,34 @@ SPARK_ACCENTS = (
     (150, 230, 255),
     (205, 165, 255),
 )
+
+
+def mix_hex(a, b, t):
+    """Blend two sRGB hex colours."""
+    pa, pb = (int(v[1:], 16) for v in (a, b))
+    return "#" + "".join(
+        f"{round((pa >> shift & 255) + ((pb >> shift & 255) - (pa >> shift & 255)) * t):02x}"
+        for shift in (16, 8, 0)
+    )
+
+
+def srgb_linear(hex_color):
+    """sRGB hex to linear RGB, the space Blender's Base Color expects."""
+    value = int(hex_color[1:], 16)
+
+    def channel(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    return tuple(round(channel(value >> shift & 255), 4) for shift in (16, 8, 0))
+
+
+def studio_materials():
+    """Blender material colours for the 3D export, derived from the glass."""
+    fill, edge = MATERIALS["glass"][1], MATERIALS["glass"][2]
+    return {
+        "Glaze": srgb_linear(fill),
+        "Core": srgb_linear(edge),
+        "Fresh surface": srgb_linear(mix_hex(edge, "#ffffff", 0.35)),
+        "Inner glaze": srgb_linear(mix_hex(fill, "#0a121e", 0.25)),
+    }

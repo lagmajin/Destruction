@@ -7,6 +7,8 @@ from pathlib import Path
 import bpy as b
 from mathutils import Vector
 
+from palette import studio_materials
+
 args = sys.argv[sys.argv.index("--") + 1 :]
 data = json.loads(Path(args[0]).read_text())
 out = Path(args[1]).resolve()
@@ -38,14 +40,15 @@ def surface(name, color, rough=0.35, metal=0):
     return mat
 
 
+studio = studio_materials()
 floor = surface("Slate", (0.027, 0.041, 0.07), 0.54)
 steel = surface("Brushed steel", (0.11, 0.16, 0.24), 0.29, 0.65)
 stripe = surface("Inlay", (0.59, 0.85, 0.88), 0.32, 0.32)
 orange = surface("Vermilion", (0.98, 0.094, 0.014), 0.23, 0.15)
-blue = surface("Glaze", (0.018, 0.42, 0.58), 0.2, 0.24)
-edge = surface("Core", (0.17, 0.72, 0.78), 0.34, 0.18)
-fresh = surface("Fresh surface", (0.75, 0.91, 0.61), 0.19, 0.16)
-inner = surface("Inner glaze", (0.045, 0.57, 0.69), 0.24, 0.17)
+blue = surface("Glaze", studio["Glaze"], 0.2, 0.24)
+edge = surface("Core", studio["Core"], 0.34, 0.18)
+fresh = surface("Fresh surface", studio["Fresh surface"], 0.19, 0.16)
+inner = surface("Inner glaze", studio["Inner glaze"], 0.24, 0.17)
 
 
 def bevel(obj, width):

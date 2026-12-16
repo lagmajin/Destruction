@@ -127,6 +127,22 @@ class FractureTests(unittest.TestCase):
     def test_reproducible(self):
         self.assertEqual(run(Impact(seed=10)).events, run(Impact(seed=10)).events)
 
+    def test_studio_material_mapping(self):
+        from palette import MATERIALS, srgb_linear, studio_materials
+
+        studio = studio_materials()
+        self.assertEqual(
+            set(studio), {"Glaze", "Core", "Fresh surface", "Inner glaze"}
+        )
+        self.assertEqual(studio["Glaze"], srgb_linear(MATERIALS["glass"][1]))
+        self.assertEqual(studio["Core"], srgb_linear(MATERIALS["glass"][2]))
+        for value in studio.values():
+            self.assertEqual(len(value), 3)
+            self.assertTrue(all(0 <= v <= 1 for v in value))
+        # The fresh surface is lighter than the core; the inner glaze darker.
+        self.assertGreater(sum(studio["Fresh surface"]), sum(studio["Core"]))
+        self.assertLess(sum(studio["Inner glaze"]), sum(studio["Glaze"]))
+
     def test_shared_material_palette(self):
         import json
 
