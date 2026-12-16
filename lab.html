@@ -343,12 +343,13 @@ function pathFor(poly,cx=0,cy=0){
 function geometry(run){
   if(geometryCache.has(run))return geometryCache.get(run);
   const roots=run.polys.map((poly,i)=>{
-    const style=materials[run.levels.findLast(l=>l.start<=i).material];
-    return {...pathFor(poly,...run.centers[i]),style,slot:-1};
+    const material=run.levels.findLast(l=>l.start<=i).material;
+    return {...pathFor(poly,...run.centers[i]),style:materials[material],material,slot:-1};
   });
   run.events.forEach(([,i],j)=>roots[i].slot=j);
   const chips=(run.children||[]).map(c=>({
     ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0,
+    material:roots[c.root].material,
     generation:run.splits?.find(s=>s.children.includes(c.id))?.generation||1
   }));
   const ends=new Map(),exitPose=new Map(),causes={pair:[],floor:[]};
@@ -374,7 +375,10 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
   const fine=generation>1,glow=Math.min(1,speed/1.5);
   const tone=lift(fill,(generation>1?.10:generation?.04:0)+.18*glow);
   ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
-  ctx.fillStyle=tone;ctx.globalAlpha=fine?.86:1;ctx.fill(shape.face);ctx.globalAlpha=1;
+  // Glass reads as translucent; wood and concrete stay opaque.
+  const glass=shape.material==='glass';
+  ctx.fillStyle=tone;ctx.globalAlpha=glass?(fine?.7:.8):(fine?.86:1);
+  ctx.fill(shape.face);ctx.globalAlpha=1;
   if(heat>0){
     // Faint stress-field tint: cool where the wave was weak, warm where strong.
     ctx.globalAlpha=.3*heat;

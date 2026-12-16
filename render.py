@@ -206,9 +206,12 @@ class Scene:
             shade = (i * 17) % 53 - 25
             color = tuple(c + shade for c in self.color)
             generation = 0
+            material = sim.material
             if sim.secondary:
                 piece = sim.secondary.live.get(shape)
-                generation = piece.generation if piece else 0
+                if piece:
+                    generation = piece.generation
+                    material = piece.material
             age = sim.tick - born
             velocity = shape.body.velocity
             # Later generations and fast shards catch the light.
@@ -217,6 +220,9 @@ class Scene:
                 0.10 if generation > 1 else 0.05 if generation else 0
             )
             color = mix(color, (235, 245, 255), lift)
+            if material == "glass":
+                # Translucent glass blends toward the background in RGB.
+                color = mix(INK, color, 0.78 - 0.05 * min(generation, 2))
             if velocity.length > 60:
                 # Short tapered afterimage behind fast shards, fading to ink.
                 head = shape.body.position
