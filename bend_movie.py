@@ -1,6 +1,7 @@
 """Unload two beams after the same impact and show permanent set."""
 
 import math
+import random
 import subprocess
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
@@ -73,6 +74,38 @@ def draw(sim, color):
         x, y = sim.ball.position
         img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
         sim.surface.paint(d, sim, x, y)
+    if sim.contact is not None:
+        age = sim.tick - sim.contact
+        if 0 <= age < 26:
+            # Impact sparks and dust where the ball meets the beam.
+            bx, by = sim.ball.position
+            near = min(points, key=lambda q: (q[0] - bx) ** 2 + (q[1] - by - 40) ** 2)
+            k = age / 26
+            rng = random.Random(sim.contact)
+            for _ in range(5):
+                angle = rng.uniform(0, 2 * math.pi)
+                r0 = 4 + age * 1.7
+                r1 = r0 + 5 + 5 * (1 - k)
+                d.line(
+                    (
+                        near[0] + math.cos(angle) * r0,
+                        near[1] + math.sin(angle) * r0,
+                        near[0] + math.cos(angle) * r1,
+                        near[1] + math.sin(angle) * r1,
+                    ),
+                    mix(ImageColor.getrgb("#ffd18a"), (10, 18, 30), k),
+                    1,
+                )
+            for _ in range(4):
+                angle = rng.uniform(0, 2 * math.pi)
+                dist = (1.5 + rng.uniform(0, 2)) * age
+                px = near[0] + math.cos(angle) * dist
+                py = near[1] + math.sin(angle) * dist - age * 0.25
+                r = 1.4 + rng.uniform(0, 1.6)
+                d.ellipse(
+                    (px - r, py - r, px + r, py + r),
+                    fill=mix((201, 196, 184), (10, 18, 30), k),
+                )
     return img
 
 

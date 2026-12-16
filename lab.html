@@ -479,6 +479,35 @@ function paintPieces(run,frame,count){
     }else paintPiece(chip,p[1],p[2],p[3],tick-birth,true);
   }
 }
+function drawBeamImpact(){
+  if(data.contact==null)return;
+  const age=tick-data.contact;
+  if(age<0||age>=26)return;
+  const points=data.profiles[index],ball=data.frames[index];
+  // Contact sits just under the ball, on the nearest centreline point.
+  let best=points[0],bestD=Infinity;
+  for(const q of points){
+    const dd=(q[0]-ball[1])**2+(q[1]-(ball[2]+40))**2;
+    if(dd<bestD){bestD=dd;best=q}
+  }
+  const k=age/26;
+  ctx.save();
+  for(let n=0;n<5;n++){
+    const a=hash01(n*31+data.contact)*Math.PI*2;
+    const r0=4+age*1.7,r1=r0+5+5*(1-k);
+    ctx.globalAlpha=(1-k)*.6;ctx.strokeStyle='#ffd18a';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(best[0]+Math.cos(a)*r0,best[1]+Math.sin(a)*r0);
+    ctx.lineTo(best[0]+Math.cos(a)*r1,best[1]+Math.sin(a)*r1);ctx.stroke();
+  }
+  for(let n=0;n<4;n++){
+    const a=hash01(n*13+data.contact)*Math.PI*2;
+    const dist=(1.5+hash01(n+7)*2)*age;
+    const px=best[0]+Math.cos(a)*dist,py=best[1]+Math.sin(a)*dist-age*.25;
+    ctx.globalAlpha=(1-k)*.3;ctx.fillStyle='#c9c4b8';
+    ctx.beginPath();ctx.arc(px,py,1.4+hash01(n)*1.6,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 function drawImpactFlash(){
   const events=[];
   for(const h of data.hits||[])events.push([h.tick,data.hitX,306,'#ffd18a']);
@@ -736,6 +765,7 @@ function draw(){
   paintBall(bx,by);
   drawBallCracks(data,bx,by,w);
   }
+  if(data.profiles)drawBeamImpact();
   ctx.restore();
   ctx.fillStyle=edge;ctx.font='bold 26px sans-serif';ctx.fillText(name+'   /   '+(p.trial?$('stack').querySelector('[value="-'+(10+p.trial)+'"]').textContent:'M '+p.mass),p.gap?690:40,60);
   ctx.fillStyle='#e1e8ef';ctx.font='24px monospace';ctx.fillText(data.profiles?'変位 '+displacement(index)+' px':'破片  '+(count+splits)+' 片',970,60);
