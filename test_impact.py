@@ -163,7 +163,11 @@ class FractureTests(unittest.TestCase):
         html = page([])
         for name, (label, fill, edge) in MATERIALS.items():
             self.assertIn(f'"{name}":["{label}","{fill}","{edge}"]', html)
-        for table in (DUST, SPARK_BASES, SPARK_ACCENTS):
+        from palette import DOMINO
+        from render import DOMINO as RENDER_DOMINO
+
+        self.assertIs(RENDER_DOMINO, DOMINO)
+        for table in (DUST, DOMINO, SPARK_BASES, SPARK_ACCENTS):
             self.assertIn(json.dumps(table, separators=(",", ":")), html)
 
     def test_material_response(self):

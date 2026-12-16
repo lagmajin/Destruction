@@ -12,6 +12,13 @@ MATERIALS = {
     "concrete": ("コンクリート", "#8995a3", "#d5dce3"),
 }
 
+# Domino tiles alternate between these two faces, with a dark inlay band.
+DOMINO = {
+    "dark": "#bafa78",
+    "light": "#def4d1",
+    "stripe": "#35734b",
+}
+
 # Dust grains per material, and the spark base/accent colours.
 DUST = {
     "concrete": {"rgb": (208, 198, 182), "clouds": 3, "grains": 6, "life": 2.4},

@@ -15,7 +15,13 @@ from cascade import Cascade
 from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
-from palette import DUST, MATERIALS as MATERIAL_STYLES, SPARK_ACCENTS, SPARK_BASES
+from palette import (
+    DOMINO,
+    DUST,
+    MATERIALS as MATERIAL_STYLES,
+    SPARK_ACCENTS,
+    SPARK_BASES,
+)
 from playback import SecondaryTracks, flatten_fields, pose
 
 ROOT = Path(__file__).parent
@@ -223,6 +229,7 @@ def page(presets):
             "/*MATERIALS*/{}",
             json.dumps(materials, ensure_ascii=False, separators=(",", ":")),
         )
+        .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))
         .replace(

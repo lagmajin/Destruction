@@ -118,6 +118,7 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 const presets=/*PRESETS*/[], offline=presets.length>0;
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
 const materials=/*MATERIALS*/{};
+const dominoStyle=/*DOMINO*/{};
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -757,7 +758,7 @@ function draw(){
     const now=data.tiles[index],later=data.tiles[index+1];
     const dt=later?Math.max(1,frames[index+1][0]-frames[index][0]):1;
     now.forEach(([x,y,angle],i)=>{
-      const fill=i%2?'#bafa78':'#def4d1';
+      const fill=i%2?dominoStyle.dark:dominoStyle.light;
       if(later){
         const [nx,ny]=later[i];
         paintTrail(x,y,(nx-x)/dt,(ny-y)/dt,fill,24);
@@ -768,7 +769,7 @@ function draw(){
       ctx.fillRect(-8.7,-45.2,15,88);ctx.globalAlpha=1;
       ctx.fillStyle=fill;
       ctx.fillRect(-7.5,-44,15,88);
-      ctx.fillStyle='#35734b';ctx.fillRect(-7.5,-28,15,5);
+      ctx.fillStyle=dominoStyle.stripe;ctx.fillRect(-7.5,-28,15,5);
       // Material rim, matching the fragment outlines.
       ctx.strokeStyle={glass:'#adf6ff',wood:'#ffd294',concrete:'#d5dce3'}[p.material]||'#adf6ff';
       ctx.lineWidth=.8;ctx.strokeRect(-7.5,-44,15,88);
