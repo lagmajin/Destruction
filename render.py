@@ -136,10 +136,18 @@ class Scene:
         s = self.ss
         img = self.base.copy()
         d = ImageDraw.Draw(img)
+        arrival = getattr(sim, "arrival", {})
+        peak = max(arrival.values(), default=0.0)
         for i, shape in enumerate(sim.parts):
             if i not in sim.detached:
+                heat = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
+                colour = (
+                    mix(self.color, (255, 138, 80), 0.35 * heat)
+                    if heat
+                    else self.color
+                )
                 d.polygon(
-                    [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]], self.color
+                    [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]], colour
                 )
         for born, i, shape, _ in visible_fragments(sim):
             vertices = self.local[i] if i < len(self.local) else shape.get_vertices()

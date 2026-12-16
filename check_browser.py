@@ -17,6 +17,7 @@ def check(page, url, bundle, folder):
     else:
         page.goto(url)
     page.wait_for_function("data && data.events.length>0")
+    assert page.evaluate("data.amplitudes.length===data.polys.length && Math.max(...data.amplitudes)>0")
     assert page.evaluate("""()=>{
       seek(0);
       const canvas=ctx.canvas;

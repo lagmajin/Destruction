@@ -185,6 +185,10 @@ def simulate(params, stride=8):
         "hits": sim.hits,
         "returns": sim.returns,
         "cracks": sim.cracks,
+        "amplitudes": [
+            round(getattr(sim, "arrival", {}).get(i, 0.0), 3)
+            for i in range(len(parts))
+        ],
         "centers": centers,
         "polys": polys,
         "events": events,

@@ -359,20 +359,26 @@ function lift(hex,t){
   const m=v=>Math.round(v+(255-v)*t);
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
-function paintPiece(shape,x,y,a,age,active,speed=0){
+function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
   const [,fill,edge]=shape.style;
   const generation=shape.generation||0;
   // Later generations are smaller shards and fast ones catch the light:
   // the fill lifts with both, the rim brightens with speed.
-  const fine=generation>1,heat=Math.min(1,speed/1.5);
-  const tone=lift(fill,(generation>1?.10:generation?.04:0)+.18*heat);
+  const fine=generation>1,glow=Math.min(1,speed/1.5);
+  const tone=lift(fill,(generation>1?.10:generation?.04:0)+.18*glow);
   ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
   ctx.fillStyle=tone;ctx.globalAlpha=fine?.86:1;ctx.fill(shape.face);ctx.globalAlpha=1;
+  if(heat>0){
+    // Faint stress-field tint: cool where the wave was weak, warm where strong.
+    ctx.globalAlpha=.3*heat;
+    ctx.fillStyle=`hsl(${200-160*heat} 90% ${56+10*heat}%)`;
+    ctx.fill(shape.face);ctx.globalAlpha=1;
+  }
   ctx.strokeStyle=active?(age<7?'#f2feff':'#10202a'):tone;
   ctx.lineWidth=(active?1.15:1.7)*(fine?.8:1);ctx.stroke(shape.face);
   if(active){
-    ctx.strokeStyle=heat>.35?lift(edge,.3*heat):edge;
-    ctx.lineWidth=(fine?1.0:1.5)+heat*.6;ctx.stroke(shape.rim);
+    ctx.strokeStyle=glow>.35?lift(edge,.3*glow):edge;
+    ctx.lineWidth=(fine?1.0:1.5)+glow*.6;ctx.stroke(shape.rim);
   }
   ctx.restore();
 }
@@ -388,13 +394,15 @@ function paintPieces(run,frame,count){
   const {roots,chips,ends,exitPose}=geometry(run);
   const next=run.frames[index+1];
   const alpha=next?(tick-frame[0])/(next[0]-frame[0]):0;
+  const peakAmp=Math.max(1e-6,...(run.amplitudes||[0]));
   for(let i=0;i<roots.length;i++){
     const root=roots[i];
     if(tick>=ends.get(i))continue;
     const j=root.slot;
     if(j===-1 || j>=count){
       const [x,y]=run.centers[i];
-      paintPiece(root,x,y,0,0,false);
+      const heat=Math.min(1,(run.amplitudes?.[i]||0)/peakAmp);
+      paintPiece(root,x,y,0,0,false,0,heat);
       continue;
     }
     const k=3+j*3;

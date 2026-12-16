@@ -215,6 +215,9 @@ class FractureTests(unittest.TestCase):
         playback = simulate(settings("mass=12&drops=8"))
         self.assertEqual(playback["frames"][-1][0], 4 * HZ)
         self.assertEqual(playback["markers"], [255, 419, 735, 899])
+        self.assertEqual(len(playback["amplitudes"]), len(playback["polys"]))
+        self.assertTrue(all(a >= 0 for a in playback["amplitudes"]))
+        self.assertGreater(max(playback["amplitudes"]), 0)
         for row in playback["frames"]:
             self.assertEqual(
                 len(row), 3 + 3 * sum(tick < row[0] for tick, *_ in playback["events"])
