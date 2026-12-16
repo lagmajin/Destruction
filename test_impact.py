@@ -218,6 +218,16 @@ class FractureTests(unittest.TestCase):
         self.assertEqual(len(playback["amplitudes"]), len(playback["polys"]))
         self.assertTrue(all(a >= 0 for a in playback["amplitudes"]))
         self.assertGreater(max(playback["amplitudes"]), 0)
+        # Every hit solves a field; a rebound only does when it breaks through.
+        self.assertGreaterEqual(len(playback["fields"]), len(playback["hits"]))
+        self.assertLessEqual(
+            len(playback["fields"]),
+            len(playback["hits"]) + len(playback["returns"]),
+        )
+        for field in playback["fields"]:
+            self.assertIn(field["kind"], ("hit", "return"))
+            self.assertEqual(len(field["amps"]), len(playback["polys"]))
+            self.assertGreater(max(field["amps"]), 0)
         for row in playback["frames"]:
             self.assertEqual(
                 len(row), 3 + 3 * sum(tick < row[0] for tick, *_ in playback["events"])

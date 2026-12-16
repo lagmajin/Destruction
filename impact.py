@@ -52,6 +52,8 @@ class Impact:
         self.cracks = []
         self.detached = set()
         self.arrival = {}
+        # Instantaneous amplitude field of each hit or rebound, for the overlay.
+        self.fields = []
         self.wave_origin = pm.Vec2d(x, 306)
         self.schedule = {}
         self.rupture = {}
@@ -112,6 +114,9 @@ class Impact:
         # Solve the wave once and share it between the display and separation.
         parents = {}
         field = self.panel.wave(self.wave_origin, ratio, parents=parents)
+        self.fields.append(
+            {"tick": self.tick, "kind": "hit", "amps": {i: amp for i, (_, amp) in field.items()}}
+        )
         for crack in self.panel.cracks(
             self.ball.position.x, ratio, self.tick, HZ, field=field, parents=parents
         ):
@@ -205,7 +210,15 @@ class Impact:
         # The rebound drives the same stress wave as the first hit, so it
         # completes cells that earlier arrivals left partially damaged.
         self.wave_origin = point
-        self._deposit(self.panel.wave(point, total, root=i, exclude=self.detached), 0)
+        field = self.panel.wave(point, total, root=i, exclude=self.detached)
+        self.fields.append(
+            {
+                "tick": self.tick,
+                "kind": "return",
+                "amps": {j: amp for j, (_, amp) in field.items()},
+            }
+        )
+        self._deposit(field, 0)
 
     def _release(self, indices, cause):
         for i in indices:

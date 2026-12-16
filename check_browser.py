@@ -18,6 +18,22 @@ def check(page, url, bundle, folder):
         page.goto(url)
     page.wait_for_function("data && data.events.length>0")
     assert page.evaluate("data.amplitudes.length===data.polys.length && Math.max(...data.amplitudes)>0")
+    # Per-hit snapshots are exported and differ from the max-arrival history.
+    assert page.evaluate(
+        "data.fields.length>=data.hits.length"
+        " && data.fields.length<=data.hits.length+data.returns.length"
+    )
+    assert page.evaluate("data.fields.every(f=>f.amps.length===data.polys.length)")
+    assert page.evaluate(
+        """()=>{
+          $('stressMode').value=String(data.fields.length-1);
+          $('stressMode').dispatchEvent(new Event('change'));
+          const ok=$('stressMode').value===String(data.fields.length-1);
+          $('stressMode').value='history';
+          $('stressMode').dispatchEvent(new Event('change'));
+          return ok;
+        }"""
+    )
     assert page.evaluate("""()=>{
       seek(data.contact+55);draw();
       const on=ctx.canvas.toDataURL();
@@ -58,6 +74,11 @@ def check(page, url, bundle, folder):
         page.locator("#mass").fill("12")
     page.click("#run")
     page.wait_for_function("data.hits.length===2 && data.returns.length===2")
+    # With several waves, a snapshot differs from the max-arrival history.
+    assert page.evaluate(
+        "data.fields.length>=2"
+        " && data.fields.some(f=>f.amps.some((v,i)=>v!==data.amplitudes[i]))"
+    )
     page.evaluate("seek(0)")
     for _ in range(4):
         page.click("#hit")

@@ -194,6 +194,17 @@ def simulate(params, stride=8):
         "returns": sim.returns,
         "cracks": sim.cracks,
         "amplitudes": [round(a, 3) for a in amplitudes],
+        "fields": [
+            {
+                "tick": field["tick"],
+                "kind": field["kind"],
+                "amps": [
+                    round(field["amps"].get(i, 0.0), 3)
+                    for i in range(len(sim.parts))
+                ],
+            }
+            for field in getattr(sim, "fields", [])
+        ],
         "centers": centers,
         "polys": polys,
         "events": events,
