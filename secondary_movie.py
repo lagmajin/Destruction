@@ -90,7 +90,7 @@ def shard(d, pts, born, age, material="glass", flash=1):
     # Material rim, matching lab.html and render.py.
     if material == "wood":
         d.line(pts + [pts[0]], RIMS["wood"], 2)
-        d.line(pts[:2], "#ffd294", 1)
+        d.line(pts[:2], MATERIALS[material][2], 1)
         grain = farthest_pair(pts)
         if grain:
             d.line(grain, RIMS["grain"], 1)

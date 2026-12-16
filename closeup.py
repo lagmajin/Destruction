@@ -116,7 +116,7 @@ def frame(sim, time, chapter, text, zoom, rate):
         # Material rim, matching the other renderers.
         if material == "wood":
             d.line(pts + [pts[0]], RIMS["wood"], max(1, int(scale * 0.7)))
-            d.line(pts[:2], "#ffd294", max(1, int(scale * 0.8)))
+            d.line(pts[:2], MATERIALS[material][2], max(1, int(scale * 0.8)))
             grain = farthest_pair(pts)
             if grain:
                 d.line(grain, RIMS["grain"], max(1, int(scale * 0.5)))
