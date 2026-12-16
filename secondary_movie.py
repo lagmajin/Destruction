@@ -8,6 +8,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from collisions import Collision
 from impact import HZ, Impact
+from palette import MATERIALS
 from render import MATERIAL_EDGE, Scene, font, mix
 
 W, H = 1600, 900
@@ -68,16 +69,24 @@ def burst(d, x, y, age, floor, material="glass"):
 
 
 def shard(d, pts, born, age, material="glass", flash=1):
-    color = "#27abc7" if born % 2 == 0 else "#40c7d6"
-    d.polygon([(x + 2, y + 7) for x, y in pts], "#116179", BG, 2)
+    # Fill and highlight from the shared palette; odd and even pieces keep a
+    # small brightness difference so neighbours stay readable.
+    base = ImageColor.getrgb(MATERIALS.get(material, MATERIALS["glass"])[1])
+    color = mix(base, (255, 255, 255), 0.12 if born % 2 == 0 else 0.04)
+    d.polygon(
+        [(x + 2, y + 7) for x, y in pts],
+        mix(base, ImageColor.getrgb(BG), 0.65),
+        BG,
+        2,
+    )
     # Offset highlight leaves a lit bevel on the upper-left edge.
     d.polygon(
         [(x - 1.2, y - 1.2) for x, y in pts],
-        mix(ImageColor.getrgb(color), (255, 255, 255), 0.3),
+        mix(color, (255, 255, 255), 0.3),
     )
     d.polygon(pts, color, BG, 2)
     middle = tuple(sum(v) / len(pts) for v in zip(*pts))
-    d.polygon([pts[0], pts[1], middle], "#64daeb")
+    d.polygon([pts[0], pts[1], middle], mix(base, (255, 255, 255), 0.35))
     # Material rim, matching lab.html and render.py.
     if material == "wood":
         d.line(pts + [pts[0]], "#6b3a1e", 2)
