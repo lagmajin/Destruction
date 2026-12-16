@@ -691,7 +691,12 @@ function paintBall(x,y,alpha=1,radius=48){
   const grad=ctx.createRadialGradient(x-16,y-18,0,x,y,radius);
   grad.addColorStop(0,'#ffe6ac');grad.addColorStop(.56,'#ff8043');grad.addColorStop(1,'#c63523');
   ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=grad;
-  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+  // Upper-left rim light.
+  ctx.globalAlpha=alpha*.55;
+  ctx.strokeStyle='#ffe9c2';ctx.lineWidth=Math.max(1,radius*.06);
+  ctx.beginPath();ctx.arc(x-1.2,y-1.2,radius*.94,Math.PI*1.05,Math.PI*1.7);ctx.stroke();
+  ctx.restore();
 }
 function drawBallCracks(run,x,y,w){
   if(!run.ballCracks?.length)return;

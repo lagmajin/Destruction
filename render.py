@@ -675,6 +675,20 @@ class Scene:
                 fill=mix(INK, (255, 128, 67), 0.22 / k),
             )
         img.paste(self.ball_img, (round(x) * s - 49 * s, round(y) * s - 49 * s), self.ball_img)
+        # Upper-left rim light on the ball.
+        rim = 44 * s
+        d.arc(
+            (
+                round(x) * s - rim,
+                round(y) * s - rim,
+                round(x) * s + rim,
+                round(y) * s + rim,
+            ),
+            185,
+            265,
+            fill=mix(INK, (255, 233, 194), 0.55),
+            width=max(1, round(3 * s)),
+        )
         sim.surface.paint(d, sim, x * s, y * s, scale=s)
         return img
 
