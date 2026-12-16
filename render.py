@@ -76,13 +76,15 @@ def sphere():
 
 
 class Scene:
-    def __init__(self, sim, ss=1):
+    def __init__(self, sim, ss=1, snapshot=None):
         # ss>1 renders at supersampled size for antialiased edges; callers
         # downscale with LANCZOS. The default keeps the 1280x720 contract.
         if ss < 1:
             raise ValueError("supersampling factor must be positive")
         self.sim = sim
         self.ss = ss
+        # None shows the max-arrival history; an index picks one hit's field.
+        self.snapshot = snapshot
         self.ball = sphere()
         self.ball_img = (
             self.ball
@@ -309,6 +311,11 @@ class Scene:
         img = self.base.copy()
         d = ImageDraw.Draw(img)
         arrival = getattr(sim, "arrival", {})
+        if self.snapshot is not None:
+            fields = getattr(sim, "fields", [])
+            if not 0 <= self.snapshot < len(fields):
+                raise ValueError("snapshot index outside the recorded fields")
+            arrival = fields[self.snapshot]["amps"]
         peak = max(arrival.values(), default=0.0)
         # Children of a secondary split flash with their split's ratio.
         split_flash = {}
@@ -772,12 +779,17 @@ if __name__ == "__main__":
         default=2,
         help="supersampling factor for antialiased movie frames (default 2)",
     )
+    parser.add_argument(
+        "--snapshot",
+        type=int,
+        help="show one recorded hit field instead of the max-arrival history",
+    )
     args = parser.parse_args()
     if args.ss < 1:
         parser.error("--ss must be positive")
     if args.domino:
-        if args.compare:
-            parser.error("choose either domino or compare")
+        if args.compare or args.snapshot is not None:
+            parser.error("choose either domino or compare, without snapshot")
         movie(args.out, [Scene(Domino(), ss=args.ss)])
         raise SystemExit(0)
     runs = [(args.material, args.mass)]
@@ -788,7 +800,11 @@ if __name__ == "__main__":
     movie(
         args.out,
         [
-            Scene(Impact(args.seed, material=m, mass=w, x=args.x), ss=args.ss)
+            Scene(
+                Impact(args.seed, material=m, mass=w, x=args.x),
+                ss=args.ss,
+                snapshot=args.snapshot,
+            )
             for m, w in runs
         ],
     )
