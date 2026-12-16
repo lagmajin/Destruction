@@ -143,6 +143,19 @@ class FractureTests(unittest.TestCase):
         self.assertGreater(sum(studio["Fresh surface"]), sum(studio["Core"]))
         self.assertLess(sum(studio["Inner glaze"]), sum(studio["Glaze"]))
 
+    def test_ball_gradient(self):
+        from pathlib import Path
+
+        from palette import BALL_GRADIENT, ball_stop
+        from render import sphere
+
+        self.assertEqual(ball_stop(0), BALL_GRADIENT["start"])
+        last = ball_stop(BALL_GRADIENT["rings"] - 1)
+        self.assertEqual(last[0], 255)
+        self.assertEqual(sphere().size, (98, 98))
+        # render.py paints the sprite from the palette.
+        self.assertIn("ball_stop(i)", Path("render.py").read_text())
+
     def test_studio_props(self):
         from pathlib import Path
 

@@ -12,7 +12,14 @@ from fracture import MATERIALS
 from impact import HZ, Impact
 from secondary import visible_fragments
 
-from palette import DOMINO, MATERIALS, SPARK_ACCENTS, SPARK_BASES
+from palette import (
+    BALL_GRADIENT,
+    DOMINO,
+    MATERIALS,
+    SPARK_ACCENTS,
+    SPARK_BASES,
+    ball_stop,
+)
 
 PALETTE = {
     name: (ImageColor.getrgb(fill), edge)
@@ -60,10 +67,10 @@ def font(size):
 def sphere():
     image = Image.new("RGBA", (98, 98))
     brush = ImageDraw.Draw(image)
-    for i in range(49):
+    for i in range(BALL_GRADIENT["rings"]):
         brush.ellipse(
             (1 + i * 0.72, 1 + i * 0.55, 97 - i * 1.28, 97 - i * 1.45),
-            (201 + min(54, i * 3), 47 + i * 3, 22 + i * 2),
+            ball_stop(i),
         )
     return image
 
