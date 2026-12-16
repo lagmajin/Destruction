@@ -19,6 +19,7 @@ from palette import (
     BALL,
     DOMINO,
     DUST,
+    FLASH,
     LETTERING,
     MATERIALS as MATERIAL_STYLES,
     RIMS,
@@ -237,6 +238,7 @@ def page(presets):
         )
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
         .replace("/*RIMS*/{}", json.dumps(RIMS, separators=(",", ":")))
+        .replace("/*FLASH*/{}", json.dumps(FLASH, separators=(",", ":")))
         .replace("/*BALL*/{}", json.dumps(BALL, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))

@@ -27,6 +27,12 @@ RIMS = {
     "glass_dark": "#1c3a4a",
 }
 
+# Impact and rebound flash colours, shared by the browser and the movies.
+FLASH = {
+    "hit": "#ffd18a",
+    "return": "#ffb46b",
+}
+
 # Lettering ink palette: editable ink and background, fixed glow and spark.
 LETTERING = {
     "ink": "#baff66",

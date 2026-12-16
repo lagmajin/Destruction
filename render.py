@@ -16,6 +16,7 @@ from palette import (
     BALL,
     BALL_RINGS,
     DOMINO,
+    FLASH,
     MATERIALS,
     RIMS,
     SPARK_ACCENTS,
@@ -536,10 +537,12 @@ class Scene:
                     fill=RIMS["glass"],
                 )
         flashes = [
-            (h["tick"], sim.origin[0], 306, "#ffd18a", True, False) for h in sim.hits
+            (h["tick"], sim.origin[0], 306, FLASH["hit"], True, False)
+            for h in sim.hits
         ]
         flashes += [
-            (r["tick"], r["x"], r["y"], "#ffb46b", True, False) for r in sim.returns
+            (r["tick"], r["x"], r["y"], FLASH["return"], True, False)
+            for r in sim.returns
         ]
         if sim.secondary:
             flashes += [

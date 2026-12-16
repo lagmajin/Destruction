@@ -7,7 +7,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from palette import BALL as BALL_STYLE, MATERIALS
+from palette import BALL as BALL_STYLE, FLASH, MATERIALS
 from render import ball_rim, font, hsl, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
@@ -121,7 +121,7 @@ def draw(sim, color):
                         near[0] + math.cos(angle) * r1,
                         near[1] + math.sin(angle) * r1,
                     ),
-                    mix(ImageColor.getrgb("#ffd18a"), (10, 18, 30), k),
+                    mix(ImageColor.getrgb(FLASH["hit"]), (10, 18, 30), k),
                     1,
                 )
             for _ in range(4):

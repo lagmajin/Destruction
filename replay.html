@@ -772,6 +772,7 @@ const materials={"elastic":["弾性","#68c3e3","#7fe6fc"],"plastic":["塑性","#
 const dominoStyle={"dark":"#bafa78","light":"#def4d1","stripe":"#35734b"};
 const ballStyle={"stops":[[0.0,"#ffe6ac"],[0.56,"#ff8043"],[1.0,"#c63523"]],"rim":"#ffe9c2","ghost":[255,128,67]};
 const rims={"wood":"#6b3a1e","grain":"#92502c","concrete":"#c9d0d8","glass":"#eaffff","glass_dark":"#1c3a4a"};
+const flashColours={"hit":"#ffd18a","return":"#ffb46b"};
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -1200,7 +1201,7 @@ function drawBeamImpact(){
   for(let n=0;n<5;n++){
     const a=hash01(n*31+data.contact)*Math.PI*2;
     const r0=4+age*1.7,r1=r0+5+5*(1-k);
-    ctx.globalAlpha=(1-k)*.6;ctx.strokeStyle='#ffd18a';ctx.lineWidth=1;
+    ctx.globalAlpha=(1-k)*.6;ctx.strokeStyle=flashColours.hit;ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(best[0]+Math.cos(a)*r0,best[1]+Math.sin(a)*r0);
     ctx.lineTo(best[0]+Math.cos(a)*r1,best[1]+Math.sin(a)*r1);ctx.stroke();
   }
@@ -1215,8 +1216,8 @@ function drawBeamImpact(){
 }
 function drawImpactFlash(){
   const events=[];
-  for(const h of data.hits||[])events.push([h.tick,data.hitX,306,'#ffd18a']);
-  for(const r of data.returns||[])events.push([r.tick,r.x,r.y,'#ffb46b']);
+  for(const h of data.hits||[])events.push([h.tick,data.hitX,306,flashColours.hit]);
+  for(const r of data.returns||[])events.push([r.tick,r.x,r.y,flashColours.return]);
   const base=sparkBases[data.params.material]||sparkBases.concrete;
   for(const [t,x,y,color] of events){
     const age=tick-t;
