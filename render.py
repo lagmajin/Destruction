@@ -286,6 +286,19 @@ class Scene:
                     4 * s,
                 )
         x, y = sim.ball.position
+        # Faint afterimages behind the ball, fading with age and radius.
+        for k in (3, 2, 1):
+            ghost = sim.ball.position - sim.ball.velocity * (0.012 * k)
+            radius = 48 - k * 7
+            d.ellipse(
+                (
+                    (ghost.x - radius) * s,
+                    (ghost.y - radius) * s,
+                    (ghost.x + radius) * s,
+                    (ghost.y + radius) * s,
+                ),
+                fill=mix(INK, (255, 128, 67), 0.22 / k),
+            )
         img.paste(self.ball_img, (round(x) * s - 49 * s, round(y) * s - 49 * s), self.ball_img)
         sim.surface.paint(d, sim, x * s, y * s, scale=s)
         return img

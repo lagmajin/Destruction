@@ -1042,6 +1042,12 @@ $('toPair').onclick=()=>inspectSplit('pair');
 $('toFloor').onclick=()=>inspectSplit('floor');
 $('rings').onchange=draw;
 
+function paintBall(x,y,alpha=1,radius=48){
+  const grad=ctx.createRadialGradient(x-16,y-18,0,x,y,radius);
+  grad.addColorStop(0,'#ffe6ac');grad.addColorStop(.56,'#ff8043');grad.addColorStop(1,'#c63523');
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=grad;
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function drawBallCracks(run,x,y,w){
   if(!run.ballCracks?.length)return;
   const a=run.ballAngles[index], b=run.ballAngles[index+1]??a;
@@ -1167,9 +1173,13 @@ function draw(){
   // Do not interpolate the restart between separate drops.
   const w=next===f || (p.drops>1 && next[2]<f[2]-50)?0:(tick-f[0])/(next[0]-f[0]);
   const bx=f[1]+w*(next[1]-f[1]),by=f[2]+w*(next[2]-f[2]);
-  const grad=ctx.createRadialGradient(bx-16,by-18,0,bx,by,48);
-  grad.addColorStop(0,'#ffe6ac');grad.addColorStop(.56,'#ff8043');grad.addColorStop(1,'#c63523');
-  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(bx,by,48,0,Math.PI*2);ctx.fill();
+  // Faint afterimages of the last frames, skipped across a drop restart.
+  for(let k=3;k>=1;k--){
+    const prev=frames[index-k];
+    if(!prev || Math.hypot(prev[1]-bx,prev[2]-by)>120)continue;
+    paintBall(prev[1],prev[2],.2/k,48-k*6);
+  }
+  paintBall(bx,by);
   drawBallCracks(data,bx,by,w);
   }
   ctx.restore();
