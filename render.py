@@ -637,11 +637,12 @@ class Scene:
                             mix(INK, fill_rgb, 0.25 + 0.3 * t),
                             width * s,
                         )
+                tile_rim = MATERIAL_EDGE.get(sim.material, "#adf6ff")
                 if s == 1:
-                    d.polygon(tile_pts, tile_fill, "#28404b")
+                    d.polygon(tile_pts, tile_fill, tile_rim)
                 else:
                     d.polygon(tile_pts, tile_fill)
-                    d.line(tile_pts + [tile_pts[0]], "#28404b", s)
+                    d.line(tile_pts + [tile_pts[0]], tile_rim, s)
                 d.line(
                     [
                         (p[0] * s, p[1] * s)
