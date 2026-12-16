@@ -1,15 +1,28 @@
 """Unload two beams after the same impact and show permanent set."""
 
+import math
 import subprocess
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from render import font, sphere
+from render import font, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-BIG = ImageFont.truetype(JP, 33)
-SMALL = ImageFont.truetype(JP, 23)
+
+
+def jp(size):
+    # Linux keeps the Noto CJK collection; Windows ships Gothic faces.
+    for path in (JP, "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+BIG = jp(33)
+SMALL = jp(23)
 MONO = font(23)
 INK = "#0a121e"
 BALL = sphere()
@@ -33,7 +46,24 @@ def draw(sim, color):
         d.line(sim.reference[i : i + 2], "#8a9ba9", 3)
     points = sim.profile()
     d.line(points, "#334b60", 23, joint="curve")
-    d.line(points, color, 17, joint="curve")
+    # Colour by local curvature: cool where the beam is straight, hot orange
+    # where it bends or yields.
+    bends = []
+    for a, b, c in zip(points, points[1:], points[2:]):
+        u = (b[0] - a[0], b[1] - a[1])
+        v = (c[0] - b[0], c[1] - b[1])
+        turn = math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+        bends.append(abs(turn))
+    peak = max([0.05, *bends])
+    base = ImageColor.getrgb(color)
+    for k, (a, b) in enumerate(zip(points, points[1:])):
+        heat = min(1, bends[min(k, len(bends) - 1)] / peak) if bends else 0
+        shade = mix(base, (255, 151, 92), 0.85 * heat)
+        d.line((a, b), shade, 17)
+        d.ellipse((b[0] - 8, b[1] - 8, b[0] + 8, b[1] + 8), fill=shade)
+    heat = min(1, bends[0] / peak) if bends else 0
+    shade = mix(base, (255, 151, 92), 0.85 * heat)
+    d.ellipse((points[0][0] - 8, points[0][1] - 8, points[0][0] + 8, points[0][1] + 8), fill=shade)
     d.line([(x, y - 6) for x, y in points], "#e7fcff", 3, joint="curve")
     for j, joint in enumerate(sim.joints):
         if abs(joint.rest_angle) > 0.002:

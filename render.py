@@ -25,7 +25,13 @@ def mix(a, b, t):
 
 
 def font(size):
-    return ImageFont.truetype("DejaVuSansMono.ttf", size)
+    # Linux keeps DejaVu installed; Windows ships Consolas.
+    for path in ("DejaVuSansMono.ttf", "C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/arial.ttf"):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
 
 
 def sphere():

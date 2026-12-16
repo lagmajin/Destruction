@@ -577,7 +577,25 @@ function draw(){
       ctx.beginPath();ctx.moveTo(x,374);ctx.lineTo(x-26,418);ctx.lineTo(x+26,418);
       ctx.fillStyle='#637e99';ctx.fill();
     }
-    line(data.profiles[index],edge,18);
+    // Colour each segment by its local curvature: cool when straight,
+    // hot orange where the beam bends or yields.
+    const points=data.profiles[index],bends=[];
+    for(let k=1;k<points.length-1;k++){
+      const [ax,ay]=points[k-1],[bx,by]=points[k],[cx,cy]=points[k+1];
+      let turn=Math.atan2(cy-by,cx-bx)-Math.atan2(by-ay,bx-ax);
+      while(turn>Math.PI)turn-=2*Math.PI;
+      while(turn<-Math.PI)turn+=2*Math.PI;
+      bends.push(Math.abs(turn));
+    }
+    const peak=Math.max(.05,...bends);
+    ctx.lineCap='round';
+    for(let k=0;k<points.length-1;k++){
+      const heat=Math.min(1,(bends[Math.min(k,bends.length-1)]||0)/peak);
+      ctx.strokeStyle=`hsl(${200-160*heat} 88% ${56+18*heat}%)`;
+      ctx.lineWidth=15+5*heat;
+      ctx.beginPath();ctx.moveTo(...points[k]);ctx.lineTo(...points[k+1]);ctx.stroke();
+    }
+    ctx.lineCap='butt';
   }
   drawDust();
   drawImpactFlash();
