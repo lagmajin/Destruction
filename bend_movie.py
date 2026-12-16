@@ -47,6 +47,12 @@ def draw(sim, color):
         d.line(sim.reference[i : i + 2], "#8a9ba9", 3)
     points = sim.profile()
     d.line(points, "#334b60", 23, joint="curve")
+    # Lit bevel along the upper-left edge, under the coloured segments.
+    d.line(
+        [(x - 1.2, y - 1.2) for x, y in points],
+        mix(ImageColor.getrgb(color), (255, 255, 255), 0.4),
+        4,
+    )
     # Colour by local curvature: cool where the beam is straight, hot orange
     # where it bends or yields.
     bends = []

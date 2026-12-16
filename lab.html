@@ -831,6 +831,12 @@ function draw(){
       bends.push(Math.abs(turn));
     }
     const peak=Math.max(.05,...bends);
+    // Lit bevel along the upper-left edge, under the coloured segments.
+    ctx.save();ctx.globalAlpha=.35;ctx.strokeStyle=lift(edge,.45);
+    ctx.lineWidth=4;ctx.lineJoin='round';
+    ctx.beginPath();
+    for(const [x,y] of points)ctx.lineTo(x-1.2,y-1.2);
+    ctx.stroke();ctx.restore();
     ctx.lineCap='round';
     for(let k=0;k<points.length-1;k++){
       const heat=Math.min(1,(bends[Math.min(k,bends.length-1)]||0)/peak);
