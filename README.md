@@ -1,7 +1,5 @@
 # Destruction 2D
 
-![tests](https://github.com/lagmajin/Destruction/actions/workflows/tests.yml/badge.svg)
-
 球が板に衝突したあと、どこまで亀裂が伸び、どの破片が外れ、次の板にどう衝撃が伝わるかを試す小さな実験アプリです。計算は Python と Pymunk、再生はブラウザの Canvas で行います。
 
 ## まず動かす
@@ -124,7 +122,7 @@ python stress.py --count 300 --workers 2
 
 ブラウザの回帰テストは再生版の生成と計算版の起動後、Playwright と Chromium のある環境から `python check_browser.py` を実行します。ポートはサーバー、テストともに `--port` で指定できます。
 
-GitHub Actions では Windows と Linux の Python 3.12・3.14 で `python -m unittest` を実行し、配布版の生成も確認します。3段の連鎖試験は、剛体計算の丸め差が環境ごとに変わるため、分離数や開始時刻の厳密値ではなく階層順・一意性・フレーム整合などの不変条件で検証します。
+3段の連鎖試験は、剛体計算の丸め差が環境ごとに変わるため、分離数や開始時刻の厳密値ではなく階層順・一意性・フレーム整合などの不変条件で検証します。
 
 `sh movie3d.sh` は Blender 4.3.2 の Cycles でガラス・質量36の230フレームをCPU描画し、FFmpeg で `studio.mp4` にまとめます。時間がかかる任意の工程です。初回は一時ディレクトリを作成します。再開時には表示されたディレクトリを引数として渡します。同じ入力データのときだけ既存のPNGを再利用します。引数なしで実行すると、完成動画のデコードと230フレームの確認後に自動生成した連番PNGと入力JSONを削除します。失敗時や保存先を指定した場合は残します。不要になった旧動画や確認画像の扱いは [作業ルール](AGENTS.md) を参照してください。
 
