@@ -3,7 +3,7 @@
 import subprocess
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
 from render import ball_rim, font, mix, sphere
@@ -27,6 +27,7 @@ BODY = jp(25)
 LABEL = font(22)
 BALL = sphere().resize((490, 490), Image.Resampling.BICUBIC)
 INK = "#0a121e"
+INK_RGB = ImageColor.getrgb(INK)
 ACCENT = "#bafa78"
 
 
@@ -114,6 +115,16 @@ def frame(sim, time, chapter, text, zoom, rate):
     size = round(scale * 98)
     x, y = project(sim.ball.position)
     stamp = ball(size)
+    # Faint afterimages behind the ball, scaled with the stamp.
+    velocity = sim.ball.velocity
+    for k in (3, 2, 1):
+        ghost = sim.ball.position - velocity * (0.012 * k)
+        gx, gy = project(ghost)
+        radius = size * (48 - k * 7) / 98
+        d.ellipse(
+            (gx - radius, gy - radius, gx + radius, gy + radius),
+            fill=mix(INK_RGB, (255, 128, 67), 0.22 / k),
+        )
     img.paste(stamp, (x - size // 2, y - size // 2), stamp)
     ball_rim(d, x, y, size * 0.449, max(1, round(scale * 3)))
     sim.surface.paint(d, sim, x, y, scale)

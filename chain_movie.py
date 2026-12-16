@@ -111,6 +111,15 @@ def draw(sim, snapshot=None):
         if sim.tick - t < 7:
             d.line(pts + [pts[0]], "white", 2)
     x, y = sim.ball.position
+    # Faint afterimages behind the ball, as in the main renderer.
+    velocity = sim.ball.velocity
+    for k in (3, 2, 1):
+        ghost = sim.ball.position - velocity * (0.012 * k)
+        radius = 48 - k * 7
+        d.ellipse(
+            (ghost.x - radius, ghost.y - radius, ghost.x + radius, ghost.y + radius),
+            fill=mix(INK_RGB, (255, 128, 67), 0.22 / k),
+        )
     img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
     ball_rim(d, round(x), round(y), 44, 3)
     sim.surface.paint(d, sim, x, y)
