@@ -77,6 +77,13 @@ class Scene:
                 )
         self.local = [p.get_vertices() for p in sim.parts]
 
+    def _split_material(self, split):
+        child = split["children"][0]
+        offset = child - self.sim.secondary.roots
+        if 0 <= offset < len(self.sim.secondary.children):
+            return self.sim.secondary.children[offset].material
+        return self.sim.material
+
     def _separation_dust(self, d, s):
         """Puffs at wave releases and secondary splits, tinted by material."""
         sim = self.sim
@@ -86,14 +93,55 @@ class Scene:
         if not sim.secondary:
             return
         for split in sim.secondary.splits:
-            child = split["children"][0]
-            offset = child - sim.secondary.roots
-            material = (
-                sim.secondary.children[offset].material
-                if 0 <= offset < len(sim.secondary.children)
-                else sim.material
+            self._puff(
+                d,
+                split["point"],
+                self._split_material(split),
+                sim.tick - split["tick"],
+                split["children"][0],
+                s,
             )
-            self._puff(d, split["point"], material, sim.tick - split["tick"], child, s)
+
+    def _sparks(self, d, s):
+        """Short material-tinted streaks at fast fragment contacts."""
+        sim = self.sim
+        if not sim.secondary:
+            return
+        for split in sim.secondary.splits:
+            age = sim.tick - split["tick"]
+            if 0 <= age < 9 and split["speed"] >= 450:
+                self._spark(
+                    d, split["point"], self._split_material(split), age,
+                    split["children"][0], s,
+                )
+        for t, ident, _, point, speed, material in sim.secondary.landings:
+            age = sim.tick - t
+            if 0 <= age < 9 and speed >= 900:
+                self._spark(d, point, material, age, ident, s)
+
+    @staticmethod
+    def _spark(d, point, material, age, ident, s):
+        rng = random.Random(ident * 977 + 31)
+        base = {"glass": (210, 251, 255), "wood": (255, 198, 136)}.get(
+            material, (230, 217, 197)
+        )
+        fade = 1 - age / 9
+        for k in range(5):
+            accent = ((255, 224, 150), (255, 150, 190), (150, 230, 255), (205, 165, 255))[k % 4]
+            colour = mix(base, accent, 0.35)
+            angle = rng.uniform(0, 2 * math.pi)
+            inner = 2 + age * 2.4
+            outer = inner + rng.uniform(3, 9)
+            d.line(
+                (
+                    point[0] * s + math.cos(angle) * inner * s,
+                    point[1] * s + math.sin(angle) * inner * s,
+                    point[0] * s + math.cos(angle) * outer * s,
+                    point[1] * s + math.sin(angle) * outer * s,
+                ),
+                mix(INK, colour, fade),
+                max(1, round(s)),
+            )
 
     @staticmethod
     def _puff(d, point, material, age, ident, s):
@@ -305,6 +353,7 @@ class Scene:
                         fill=mix(INK, colour, fade),
                     )
         self._separation_dust(d, s)
+        self._sparks(d, s)
         if isinstance(sim, Domino):
             w, h = sim.size
             corners = [
