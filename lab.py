@@ -173,6 +173,14 @@ def simulate(params, stride=8):
         sim.step()
     if not sim.hits:
         raise ValueError("ball did not reach the panel")
+    # Collected after stepping: each layer fills its arrival map as it fails.
+    amplitudes = [0.0] * len(parts)
+    for layer, level in zip(layers, levels):
+        for i, amp in getattr(layer, "arrival", {}).items():
+            if 0 <= i < len(layer.panel.polys):
+                amplitudes[level["start"] + i] = max(
+                    amplitudes[level["start"] + i], amp
+                )
     return {
         "version": 2,
         **tracks.result(),
@@ -185,10 +193,7 @@ def simulate(params, stride=8):
         "hits": sim.hits,
         "returns": sim.returns,
         "cracks": sim.cracks,
-        "amplitudes": [
-            round(getattr(sim, "arrival", {}).get(i, 0.0), 3)
-            for i in range(len(parts))
-        ],
+        "amplitudes": [round(a, 3) for a in amplitudes],
         "centers": centers,
         "polys": polys,
         "events": events,

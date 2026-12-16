@@ -87,6 +87,10 @@ def check(page, url, bundle, folder):
     page.click("#run")
     page.wait_for_function("data.params.stack===45")
     assert page.evaluate("data.markers.length") == 3
+    assert page.evaluate(
+        "data.amplitudes.length===data.polys.length"
+        " && data.amplitudes.slice(data.levels[1].start).some(v=>v>0)"
+    )
     page.locator("#dust").fill("140")
     with page.expect_download() as download:
         page.click("#noteSave")

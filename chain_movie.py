@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
-from render import PALETTE, font, sphere
+from render import PALETTE, font, hsl, mix, sphere
 from secondary import visible_fragments
 
 INK = "#0a121e"
@@ -15,8 +15,19 @@ ACCENT = "#bafa78"
 BALL = sphere()
 LABEL = font(23)
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-TITLE = ImageFont.truetype(JP, 35)
-SMALL = ImageFont.truetype(JP, 21)
+
+
+def jp(size):
+    for path in (JP, "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+TITLE = jp(35)
+SMALL = jp(21)
 
 
 def draw(sim):
@@ -34,9 +45,17 @@ def draw(sim):
     for level, layer in enumerate([sim, *sim.lower]):
         color, edge = PALETTE[layer.material]
         offset = getattr(layer, "offset", 0)
+        arrival = getattr(layer, "arrival", {})
+        peak = max(arrival.values(), default=0.0)
         for i, poly in enumerate(layer.panel.polys):
             if i not in layer.detached:
-                d.polygon([(x, y + offset) for x, y in poly], color)
+                heat = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
+                fill = (
+                    mix(color, hsl(200 - 160 * heat, 90, 56 + 18 * heat), 0.3 * heat)
+                    if heat
+                    else color
+                )
+                d.polygon([(x, y + offset) for x, y in poly], fill)
         d.text((104, 340 + offset), f"0{level + 1}", font=TITLE, anchor="mm", fill=edge)
         count = len(layer.detached)
         d.text((1178, 340 + offset), str(count), font=TITLE, anchor="mm", fill=edge)

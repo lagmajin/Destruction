@@ -30,6 +30,8 @@ class Storey:
         self.moment = 0.0
         self.schedule = defaultdict(set)
         self.contacts = []
+        # Maximum wave amplitude that reached each cell, for display.
+        self.arrival = {}
         for i, (vertices, c) in enumerate(zip(self.panel.polys, self.panel.centers)):
             body = pm.Body(body_type=pm.Body.KINEMATIC)
             body.position = c + (0, self.offset)
@@ -51,12 +53,20 @@ class Storey:
             self.moment += x * impulse
         if self.load >= 24 * self.threshold and self.incoming:
             x = self.moment / self.load
-            reach = min(1100, self.panel.spec.reach * self.load / (24 * self.threshold))
+            # Same amplitude shape as the struck panel: the root carries the
+            # load ratio and the front decays with distance.
+            ratio = self.load / (24 * self.threshold)
+            reach = min(1100, self.panel.spec.reach * ratio)
+            decay = max(self.panel.spec.reach, 1.0) * (1 + ratio)
             self.load = self.moment = 0.0
+            for i, *_ in self.incoming:
+                self.arrival[i] = max(self.arrival.get(i, 0.0), ratio)
             self.schedule[tick].update(i for i, *_ in self.incoming)
             for j, d in self.panel.distances((x, 306)).items():
                 if j in self.detached or d > reach:
                     continue
+                amp = ratio * math.exp(-d / decay)
+                self.arrival[j] = max(self.arrival.get(j, 0.0), amp)
                 delay = math.ceil(d * HZ / self.panel.spec.wave)
                 self.schedule[tick + delay].add(j)
         self.incoming.clear()

@@ -239,6 +239,9 @@ class FractureTests(unittest.TestCase):
         )
         starts = [l["start"] for l in replay["levels"]]
         self.assertEqual(starts, [0, 108, 179])
+        self.assertEqual(len(replay["amplitudes"]), len(replay["polys"]))
+        self.assertTrue(any(replay["amplitudes"][starts[1] : starts[2]]))
+        self.assertTrue(any(replay["amplitudes"][starts[2] :]))
         events = replay["events"]
         # Contact impulses go through a rigid-body solver whose last-bit
         # rounding differs between platforms, so the exact release count and
