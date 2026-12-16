@@ -12,7 +12,7 @@ from fracture import MATERIALS
 from impact import HZ, Impact
 from secondary import visible_fragments
 
-from palette import MATERIALS, SPARK_ACCENTS, SPARK_BASES
+from palette import DOMINO, MATERIALS, SPARK_ACCENTS, SPARK_BASES
 
 PALETTE = {
     name: (ImageColor.getrgb(fill), edge)
@@ -639,7 +639,7 @@ class Scene:
                     (p[0] * s, p[1] * s)
                     for p in (tuple(tile.local_to_world(c)) for c in corners)
                 ]
-                tile_fill = "#bdff72" if i % 2 == 0 else "#e8f6d7"
+                tile_fill = DOMINO["dark"] if i % 2 else DOMINO["light"]
                 velocity = tile.velocity
                 if velocity.length > 40:
                     # Tapered afterimage behind the falling tile.
@@ -672,7 +672,7 @@ class Scene:
                             tuple(tile.local_to_world((x, -26))) for x in (-w / 2, w / 2)
                         )
                     ],
-                    "#23746b",
+                    DOMINO["stripe"],
                     4 * s,
                 )
                 if previous is None or previous[0] >= sim.tick:
