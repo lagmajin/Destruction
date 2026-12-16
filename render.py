@@ -640,6 +640,11 @@ class Scene:
                             width * s,
                         )
                 tile_rim = MATERIAL_EDGE.get(sim.material, "#adf6ff")
+                # Offset highlight leaves a lit bevel on the upper-left edge.
+                d.polygon(
+                    [(px - 1.2 * s, py - 1.2 * s) for px, py in tile_pts],
+                    mix(ImageColor.getrgb(tile_fill), (255, 255, 255), 0.3),
+                )
                 if s == 1:
                     d.polygon(tile_pts, tile_fill, tile_rim)
                 else:

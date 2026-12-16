@@ -1407,6 +1407,9 @@ function draw(){
         paintTrail(x,y,(nx-x)/dt,(ny-y)/dt,fill,24);
       }
       ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      // Offset highlight leaves a lit bevel on the upper-left edge.
+      ctx.fillStyle=lift(fill,.3);ctx.globalAlpha=.6;
+      ctx.fillRect(-8.7,-45.2,15,88);ctx.globalAlpha=1;
       ctx.fillStyle=fill;
       ctx.fillRect(-7.5,-44,15,88);
       ctx.fillStyle='#35734b';ctx.fillRect(-7.5,-28,15,5);
