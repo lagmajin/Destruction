@@ -49,9 +49,10 @@ def base(index, title):
     return img
 
 
-def burst(d, x, y, age, floor):
+def burst(d, x, y, age, floor, material="glass"):
     if age < 0 or age > 0.53:
         return
+    tint = ImageColor.getrgb(MATERIAL_EDGE.get(material, "#adf6ff"))
     rng = random.Random(11)
     for _ in range(64):
         angle = rng.uniform(math.pi, 2 * math.pi) if floor else rng.random() * math.tau
@@ -62,9 +63,7 @@ def burst(d, x, y, age, floor):
         if floor and v > y:
             continue
         alpha = max(0, 1 - age / 0.53)
-        color = tuple(
-            int(a + (b - a) * alpha) for a, b in zip((9, 18, 30), (183, 244, 255))
-        )
+        color = tuple(int(a + (b - a) * alpha) for a, b in zip((9, 18, 30), tint))
         d.line((u, v, u + math.cos(angle) * 6, v + math.sin(angle) * 6), color, 2)
 
 
@@ -166,8 +165,13 @@ def comparison(kind):
                     min(1, ratio / peak),
                 )
             if sim.secondary.splits:
-                u, v = project(sim.secondary.splits[0]["point"])
-                burst(d, u, v, rel / HZ, floor)
+                split = sim.secondary.splits[0]
+                u, v = project(split["point"])
+                material = sim.material
+                offset = split["children"][0] - sim.secondary.roots
+                if 0 <= offset < len(sim.secondary.children):
+                    material = sim.secondary.children[offset].material
+                burst(d, u, v, rel / HZ, floor, material)
             count = len(active)
             start = len(sim.parts)
             message = "接触前" if rel < 0 else "分裂" if count > start else "反発"
