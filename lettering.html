@@ -449,6 +449,17 @@ function draw(f){
         ctx.lineTo(e.x+Math.cos(a)*r1,e.y+Math.sin(a)*r1);
         ctx.stroke();
       }
+      // A short ink-tinted dust puff drifts out with the sparks.
+      for(let n=0;n<3;n++){
+        const a=hash01(e.n*53+n*11+Math.floor(e.t))*Math.PI*2;
+        const dist=(1+age*.8)*(.6+hash01(e.n+n)*1.2);
+        const px=e.x+Math.cos(a)*dist,py=e.y+Math.sin(a)*dist-age*.35;
+        ctx.globalAlpha=k*.28;
+        ctx.fillStyle=ink;
+        ctx.beginPath();
+        ctx.arc(px,py,.8+hash01(e.n*7+n)*(1.6-age*.1),0,Math.PI*2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha=1;
   }
