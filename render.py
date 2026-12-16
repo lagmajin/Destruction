@@ -68,6 +68,17 @@ def sphere():
     return image
 
 
+def ball_rim(d, x, y, radius, width=3):
+    """Warm crescent on the ball's upper-left edge."""
+    d.arc(
+        (x - radius, y - radius, x + radius, y + radius),
+        185,
+        265,
+        fill=mix(INK, (255, 233, 194), 0.55),
+        width=width,
+    )
+
+
 class Scene:
     def __init__(self, sim, ss=1, snapshot=None):
         # ss>1 renders at supersampled size for antialiased edges; callers
@@ -675,20 +686,7 @@ class Scene:
                 fill=mix(INK, (255, 128, 67), 0.22 / k),
             )
         img.paste(self.ball_img, (round(x) * s - 49 * s, round(y) * s - 49 * s), self.ball_img)
-        # Upper-left rim light on the ball.
-        rim = 44 * s
-        d.arc(
-            (
-                round(x) * s - rim,
-                round(y) * s - rim,
-                round(x) * s + rim,
-                round(y) * s + rim,
-            ),
-            185,
-            265,
-            fill=mix(INK, (255, 233, 194), 0.55),
-            width=max(1, round(3 * s)),
-        )
+        ball_rim(d, round(x) * s, round(y) * s, 44 * s, max(1, round(3 * s)))
         sim.surface.paint(d, sim, x * s, y * s, scale=s)
         return img
 

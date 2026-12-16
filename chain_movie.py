@@ -6,7 +6,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
 from playback import flatten_fields
-from render import PALETTE, Scene, font, hsl, mix, sphere
+from render import PALETTE, Scene, ball_rim, font, hsl, mix, sphere
 from secondary import visible_fragments
 
 INK = "#0a121e"
@@ -112,6 +112,7 @@ def draw(sim, snapshot=None):
             d.line(pts + [pts[0]], "white", 2)
     x, y = sim.ball.position
     img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
+    ball_rim(d, round(x), round(y), 44, 3)
     sim.surface.paint(d, sim, x, y)
     return img
 

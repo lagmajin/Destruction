@@ -6,7 +6,7 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
 
 from impact import HZ, Impact
-from render import font, mix, sphere
+from render import ball_rim, font, mix, sphere
 from secondary import visible_fragments
 
 W, H = 1600, 900
@@ -115,6 +115,7 @@ def frame(sim, time, chapter, text, zoom, rate):
     x, y = project(sim.ball.position)
     stamp = ball(size)
     img.paste(stamp, (x - size // 2, y - size // 2), stamp)
+    ball_rim(d, x, y, size * 0.449, max(1, round(scale * 3)))
     sim.surface.paint(d, sim, x, y, scale)
     d.rectangle((0, 0, W, 108), INK)
     d.rectangle((0, 806, W, H), INK)

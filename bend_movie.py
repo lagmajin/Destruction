@@ -7,7 +7,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from render import font, hsl, mix, sphere
+from render import ball_rim, font, hsl, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
@@ -99,6 +99,7 @@ def draw(sim, color):
                 fill=mix(ImageColor.getrgb(INK), (255, 128, 67), 0.22 / k),
             )
         img.paste(BALL, (round(x) - 49, round(y) - 49), BALL)
+        ball_rim(d, round(x), round(y), 44, 3)
         sim.surface.paint(d, sim, x, y)
     if sim.contact is not None:
         age = sim.tick - sim.contact
