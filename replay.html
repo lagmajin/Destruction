@@ -202,6 +202,12 @@ function sat(a,b){
   }
   return {nx,ny,depth:best,px:(axp+bxp)/2,py:(ayp+byp)/2};
 }
+// Contact sparks recorded during the rigid precomputation.
+let sparkEvents=[],physicsFrame=0;
+function hash01(n){
+  n=(n^61)^(n&gt;&gt;&gt;16);n=Math.imul(n,9);n^=n&gt;&gt;&gt;4;
+  n=Math.imul(n,0x27d4eb2d);n^=n&gt;&gt;&gt;15;return (n&gt;&gt;&gt;0)/4294967296;
+}
 function resolve(a,b,c){
   const imA=a.active&amp;&amp;!a.asleep?a.invMass:0,imB=b.active&amp;&amp;!b.asleep?b.invMass:0;
   const iiA=a.active&amp;&amp;!a.asleep?a.invI:0,iiB=b.active&amp;&amp;!b.asleep?b.invI:0;
@@ -211,6 +217,9 @@ function resolve(a,b,c){
   let rvx=(b.vx-b.omega*rby)-(a.vx-a.omega*ray);
   let rvy=(b.vy+b.omega*rbx)-(a.vy+a.omega*rax);
   const vn=rvx*c.nx+rvy*c.ny;
+  if(vn&lt;-260 &amp;&amp; sparkEvents.length&lt;4000){
+    sparkEvents.push({t:physicsFrame,x:c.px,y:c.py,v:-vn,n:sparkEvents.length});
+  }
   if(vn&lt;=0){
     const raN=rax*c.ny-ray*c.nx,rbN=rbx*c.ny-rby*c.nx;
     const j=-(1+.24)*vn/(sum+raN*raN*iiA+rbN*rbN*iiB);
@@ -235,6 +244,9 @@ function resolve(a,b,c){
 function resolveFloor(b,px,py){
   const rx=px-b.x,ry=py-b.y,approach=b.vy+b.omega*rx;
   if(approach&lt;=0)return;
+  if(approach&gt;260 &amp;&amp; sparkEvents.length&lt;4000){
+    sparkEvents.push({t:physicsFrame,x:px,y:py,v:approach,n:sparkEvents.length});
+  }
   const rn=-rx,j=(1+.22)*approach/(b.invMass+rn*rn*b.invI);
   b.vy-=j*b.invMass;b.omega+=rn*j*b.invI;
   const vt=b.vx-b.omega*ry;
@@ -247,12 +259,14 @@ function resolveFloor(b,px,py){
 function physicalPoses(){
   const rise=el(&#x27;mode&#x27;).value===&#x27;rise&#x27;,g=rise?-190:960;
   const power=Number(el(&#x27;power&#x27;).value)/100,start=Number(el(&#x27;start&#x27;).value);
+  sparkEvents=[];
   const bodies=pieces.map((p,i)=&gt;makeBody(p,i,start,power));
   // Dense scenes use larger steps so extreme settings stay responsive.
   const substeps=pieces.length&gt;420?2:SUB,dt=1/(fps*substeps);
   const cand=[],contacts=[],d=Math.exp(-DRAG*dt);
   for(let s=0;s&lt;=120*substeps;s++){
     const t=s*dt;
+    physicsFrame=s/substeps;
     if(s%substeps===0)writePose(bodies,s/substeps);
     if(s===120*substeps)break;
     for(const b of bodies){
@@ -453,6 +467,27 @@ function draw(f){
       }
       ctx.restore();
     }
+  }
+  if(el(&#x27;physics&#x27;).checked &amp;&amp; sparkEvents.length){
+    // Material-tinted sparks at recorded contacts, fading within 8 frames.
+    const ink=el(&#x27;ink&#x27;).value;
+    for(const e of sparkEvents){
+      const age=src-e.t;
+      if(age&lt;0||age&gt;7)continue;
+      const k=1-age/7,heat=Math.min(1,e.v/900);
+      for(let n=0;n&lt;3;n++){
+        const a=hash01(e.n*31+n*17+Math.floor(e.t))*Math.PI*2;
+        const r0=2+age*1.4,r1=r0+2+3*heat;
+        ctx.globalAlpha=k*.7;
+        ctx.strokeStyle=n%2?&#x27;#d2fbff&#x27;:ink;
+        ctx.lineWidth=1;
+        ctx.beginPath();
+        ctx.moveTo(e.x+Math.cos(a)*r0,e.y+Math.sin(a)*r0);
+        ctx.lineTo(e.x+Math.cos(a)*r1,e.y+Math.sin(a)*r1);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
   }
   el(&#x27;seek&#x27;).value=f;el(&#x27;clock&#x27;).textContent=(f/fps).toFixed(2)+&#x27; / 4.00 s&#x27;;
   el(&#x27;strength&#x27;).value=el(&#x27;power&#x27;).value+&#x27;%&#x27;;el(&#x27;delay&#x27;).value=(+el(&#x27;start&#x27;).value/fps).toFixed(1)+&#x27; s&#x27;;
