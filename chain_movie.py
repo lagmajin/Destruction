@@ -99,6 +99,12 @@ def draw(sim, snapshot=None):
             if 0 <= age < 22:
                 Scene._puff(d, layer.parts[i].body.position, layer.material, age,
                             i * 7 + level * 131, 1)
+    # Fast floor contacts puff as well, with the landing piece's material.
+    if sim.secondary:
+        for t, ident, _, point, _, material in sim.secondary.landings:
+            age = sim.tick - t
+            if 0 <= age < 24:
+                Scene._puff(d, point, material, age, ident, 1)
     for t, i, shape, material in visible_fragments(sim):
         color, edge = PALETTE[material]
         pts = [tuple(shape.body.local_to_world(v)) for v in shape.get_vertices()]
