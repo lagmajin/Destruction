@@ -87,6 +87,46 @@ def _clip_cells(seed, material, x):
             yield tuple(vertices)
 
 
+class Front:
+    """Stress front advanced tick by tick over a panel's seam graph.
+
+    Unlike :meth:`Panel.wave`, which solves the whole field at once, the
+    front keeps its state so detached cells can block it while it moves.
+    Arrival times are in ticks at the material's wave speed.
+    """
+
+    def __init__(self, panel, root, amplitude, tick=0):
+        self.panel = panel
+        self.tick = tick
+        self.decay = max(panel.spec.reach, 1.0) * (1 + max(amplitude, 0))
+        self.reached = {root: (tick, amplitude)}
+        self.queue = [(tick, 0.0, root, amplitude)]
+
+    def advance(self, until, blocked=(), hz=480):
+        """Run the front up to tick ``until`` and return newly reached cells."""
+        panel, decay = self.panel, self.decay
+        fresh = []
+        while self.queue and self.queue[0][0] <= until:
+            tick, cost, i, amp = heapq.heappop(self.queue)
+            if self.reached.get(i, (float("inf"),))[0] < tick or i in blocked:
+                continue
+            if i not in self.reached:
+                self.reached[i] = (tick, amp)
+                fresh.append(i)
+            for j in panel.neighbors[i]:
+                if j in blocked or j in self.reached:
+                    continue
+                delta = panel.centers[i] - panel.centers[j]
+                step = V(delta.x, delta.y * panel.spec.grain**0.65).length
+                nxt = amp * WAVE_TRANSMISSION * math.exp(-step / decay)
+                if nxt < ARREST:
+                    continue
+                delay = math.ceil(step * hz / panel.spec.wave)
+                heapq.heappush(self.queue, (tick + delay, cost + step, j, nxt))
+        self.tick = until
+        return fresh
+
+
 class Panel:
     def __init__(self, seed, material, x):
         self.spec = MATERIALS[material]

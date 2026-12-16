@@ -62,6 +62,27 @@ class FractureTests(unittest.TestCase):
         blocked = panel.neighbors[root][0]
         self.assertNotIn(blocked, panel.wave(point, 2.0, exclude={blocked}))
 
+    def test_front_advances(self):
+        from fracture import Front
+
+        panel = Impact().panel
+        root = min(
+            range(len(panel.polys)),
+            key=lambda i: panel.centers[i].get_distance((640, 306)),
+        )
+        front = Front(panel, root, 2.0)
+        self.assertEqual(front.advance(0), [])  # nothing moves in zero ticks
+        fresh = front.advance(10**6)
+        self.assertGreater(len(fresh), 5)
+        self.assertEqual(len(fresh), len(set(fresh)))
+        for tick, amp in front.reached.values():
+            self.assertTrue(0 < amp <= 2.0)
+            self.assertGreaterEqual(tick, 0)
+        blocked = panel.neighbors[root][0]
+        stopped = Front(panel, root, 2.0)
+        stopped.advance(10**6, blocked={blocked})
+        self.assertNotIn(blocked, stopped.reached)
+
     def test_damage_accumulates(self):
         sim = Impact()
         sim.rupture[5] = .6
