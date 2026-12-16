@@ -746,12 +746,17 @@ for(const i of document.querySelectorAll('aside input')) i.oninput=update;
 const dustTypes={
   concrete:{rgb:[208,198,182],clouds:3,grains:6,life:2.4},
   wood:{rgb:[236,169,94],clouds:1,grains:5,life:1.45},
-  glass:{rgb:[167,232,255],clouds:0,grains:2,life:.86},
-  spark:{rgb:[255,224,150],clouds:0,grains:0,life:.3},
-  spark2:{rgb:[255,150,190],clouds:0,grains:0,life:.3},
-  spark3:{rgb:[150,230,255],clouds:0,grains:0,life:.3},
-  spark4:{rgb:[205,165,255],clouds:0,grains:0,life:.3}
+  glass:{rgb:[167,232,255],clouds:0,grains:2,life:.86}
 };
+// Sparks keep the material base colour and borrow an accent from the palette.
+const sparkBases={glass:[167,232,255],wood:[236,169,94],concrete:[208,198,182]};
+const sparkAccents=[[255,224,150],[255,150,190],[150,230,255],[205,165,255]];
+for(const [material,base] of Object.entries(sparkBases)){
+  sparkAccents.forEach((accent,k)=>{
+    const rgb=base.map((v,i)=>Math.round(v*.65+accent[i]*.35));
+    dustTypes['spark-'+material+(k||'')]={rgb,clouds:0,grains:0,life:.3};
+  });
+}
 let particles=[];
 function randomStream(seed){
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
@@ -792,7 +797,7 @@ function emitDust(run){
     // Fast contacts flash a few short-lived sparks.
     if(speed>900)for(let k=0;k<4;k++){
       const side=random()<.5?-1:1;
-      const spark=dustTypes[['spark','spark2','spark3','spark4'][Math.floor(random()*4)]];
+      const spark=dustTypes['spark-'+(sparkBases[type]?type:'concrete')+(k||'')];
       out.push({start:start+random()*2,x,y,ground,mist:true,type:'spark',
         vx:side*(120+random()*260),vy:-(80+random()*220),
         life:spark.life*(.6+random()*.6),size:3+random()*4,
