@@ -390,6 +390,10 @@ function rebuild(){
   el(&#x27;pin&#x27;).style.left=ox/W*100+&#x27;%&#x27;;el(&#x27;pin&#x27;).style.top=oy/H*100+&#x27;%&#x27;;
   resimulate();
 }
+function hexAlpha(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgba(${n&gt;&gt;16&amp;255},${n&gt;&gt;8&amp;255},${n&amp;255},${a})`;
+}
 function draw(f){
   frame=f;
   const src=el(&#x27;reverse&#x27;).checked?120-f:f;
@@ -398,14 +402,41 @@ function draw(f){
   if(src&lt;=0)ctx.drawImage(source,0,0);
   else{
     const base=src*pieces.length*STRIDE;
+    // One frame ahead gives each shard its speed without extra state.
+    const later=src+1&lt;=120?(src+1)*pieces.length*STRIDE:null;
+    const ink=el(&#x27;ink&#x27;).value;
     for(let i=0;i&lt;pieces.length;i++){
       const o=base+i*STRIDE,alpha=poses[o+3];
       if(alpha&lt;=0)continue;
       const x=poses[o],y=poses[o+1];
       if(x&lt; -160||x&gt;W+160||y&lt; -160||y&gt;H+160)continue;
+      const p=pieces[i];
+      let speed=0;
+      if(later!==null){
+        const n=later+i*STRIDE;
+        speed=Math.hypot(poses[n]-poses[o],poses[n+1]-poses[o+1]);
+      }
+      const heat=Math.min(1,speed/18);
       ctx.save();ctx.translate(x,y);ctx.rotate(poses[o+2]);
       ctx.scale(poses[o+4],1);ctx.globalAlpha=alpha;
-      ctx.drawImage(pieces[i].tile,-pieces[i].w/2,-pieces[i].h/2);ctx.restore();
+      if(heat&gt;.06){
+        // Fast shards glow in the ink colour; slow ones stay crisp.
+        ctx.shadowColor=hexAlpha(ink,.45*heat);
+        ctx.shadowBlur=5+15*heat;
+      }
+      ctx.drawImage(p.tile,-p.w/2,-p.h/2);
+      // The finest shards keep a lit rim, and speed brightens it further.
+      const fine=p.w*p.h&lt;800;
+      if(fine||heat&gt;.2){
+        ctx.shadowBlur=0;
+        ctx.beginPath();
+        for(const [hx,hy] of p.hull)ctx.lineTo(hx-p.w/2,hy-p.h/2);
+        ctx.closePath();
+        ctx.strokeStyle=`rgba(255,255,255,${(fine?.3:.14)+.18*heat})`;
+        ctx.lineWidth=fine?1.1:.8;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
   el(&#x27;seek&#x27;).value=f;el(&#x27;clock&#x27;).textContent=(f/fps).toFixed(2)+&#x27; / 4.00 s&#x27;;

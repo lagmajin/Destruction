@@ -353,6 +353,10 @@ function rebuild(){
   el('pin').style.left=ox/W*100+'%';el('pin').style.top=oy/H*100+'%';
   resimulate();
 }
+function hexAlpha(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;
+}
 function draw(f){
   frame=f;
   const src=el('reverse').checked?120-f:f;
@@ -361,14 +365,41 @@ function draw(f){
   if(src<=0)ctx.drawImage(source,0,0);
   else{
     const base=src*pieces.length*STRIDE;
+    // One frame ahead gives each shard its speed without extra state.
+    const later=src+1<=120?(src+1)*pieces.length*STRIDE:null;
+    const ink=el('ink').value;
     for(let i=0;i<pieces.length;i++){
       const o=base+i*STRIDE,alpha=poses[o+3];
       if(alpha<=0)continue;
       const x=poses[o],y=poses[o+1];
       if(x< -160||x>W+160||y< -160||y>H+160)continue;
+      const p=pieces[i];
+      let speed=0;
+      if(later!==null){
+        const n=later+i*STRIDE;
+        speed=Math.hypot(poses[n]-poses[o],poses[n+1]-poses[o+1]);
+      }
+      const heat=Math.min(1,speed/18);
       ctx.save();ctx.translate(x,y);ctx.rotate(poses[o+2]);
       ctx.scale(poses[o+4],1);ctx.globalAlpha=alpha;
-      ctx.drawImage(pieces[i].tile,-pieces[i].w/2,-pieces[i].h/2);ctx.restore();
+      if(heat>.06){
+        // Fast shards glow in the ink colour; slow ones stay crisp.
+        ctx.shadowColor=hexAlpha(ink,.45*heat);
+        ctx.shadowBlur=5+15*heat;
+      }
+      ctx.drawImage(p.tile,-p.w/2,-p.h/2);
+      // The finest shards keep a lit rim, and speed brightens it further.
+      const fine=p.w*p.h<800;
+      if(fine||heat>.2){
+        ctx.shadowBlur=0;
+        ctx.beginPath();
+        for(const [hx,hy] of p.hull)ctx.lineTo(hx-p.w/2,hy-p.h/2);
+        ctx.closePath();
+        ctx.strokeStyle=`rgba(255,255,255,${(fine?.3:.14)+.18*heat})`;
+        ctx.lineWidth=fine?1.1:.8;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
   el('seek').value=f;el('clock').textContent=(f/fps).toFixed(2)+' / 4.00 s';
