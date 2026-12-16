@@ -13,12 +13,14 @@ from impact import HZ, Impact
 from secondary import visible_fragments
 
 from palette import (
+    BALL,
     BALL_RINGS,
     DOMINO,
     MATERIALS,
     SPARK_ACCENTS,
     SPARK_BASES,
     ball_color,
+    ball_rim_rgb,
 )
 
 PALETTE = {
@@ -92,7 +94,7 @@ def ball_rim(d, x, y, radius, width=3):
         (x - radius, y - radius, x + radius, y + radius),
         185,
         265,
-        fill=mix(INK, (255, 233, 194), 0.55),
+        fill=mix(INK, ball_rim_rgb(), 0.55),
         width=width,
     )
 
@@ -704,7 +706,7 @@ class Scene:
                     (ghost.x + radius) * s,
                     (ghost.y + radius) * s,
                 ),
-                fill=mix(INK, (255, 128, 67), 0.22 / k),
+                fill=mix(INK, BALL["ghost"], 0.22 / k),
             )
         img.paste(self.ball_img, (round(x) * s - 49 * s, round(y) * s - 49 * s), self.ball_img)
         ball_rim(d, round(x) * s, round(y) * s, 44 * s, max(1, round(3 * s)))

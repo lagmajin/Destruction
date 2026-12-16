@@ -231,7 +231,7 @@ def page(presets):
             json.dumps(materials, ensure_ascii=False, separators=(",", ":")),
         )
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
-        .replace("/*BALL*/[]", json.dumps(BALL, separators=(",", ":")))
+        .replace("/*BALL*/{}", json.dumps(BALL, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))
         .replace(

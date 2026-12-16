@@ -58,9 +58,17 @@ def srgb_linear(hex_color):
     return tuple(round(channel(value >> shift & 255), 4) for shift in (16, 8, 0))
 
 
-# The ball's three-stop ramp, shared by the browser gradient and the sprite.
-BALL = ((0.0, "#ffe6ac"), (0.56, "#ff8043"), (1.0, "#c63523"))
+# The ball's shared look: three-stop ramp, upper-left rim and motion ghost.
+BALL = {
+    "stops": ((0.0, "#ffe6ac"), (0.56, "#ff8043"), (1.0, "#c63523")),
+    "rim": "#ffe9c2",
+    "ghost": (255, 128, 67),
+}
 BALL_RINGS = 49
+
+
+def ball_rim_rgb():
+    return tuple(int(BALL["rim"][1:][k : k + 2], 16) for k in (0, 2, 4))
 
 
 def ball_color(t):
@@ -68,7 +76,7 @@ def ball_color(t):
     t = min(1.0, max(0.0, t))
     stops = [
         (position, tuple(int(hue[1:][k : k + 2], 16) for k in (0, 2, 4)))
-        for position, hue in BALL
+        for position, hue in BALL["stops"]
     ]
     for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
         if t <= t1:

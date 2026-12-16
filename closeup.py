@@ -6,7 +6,7 @@ from functools import lru_cache
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
-from palette import MATERIALS
+from palette import BALL, MATERIALS
 from render import ball_rim, farthest_pair, font, mix, sphere
 from secondary import visible_fragments
 
@@ -140,7 +140,7 @@ def frame(sim, time, chapter, text, zoom, rate):
         radius = size * (48 - k * 7) / 98
         d.ellipse(
             (gx - radius, gy - radius, gx + radius, gy + radius),
-            fill=mix(INK_RGB, (255, 128, 67), 0.22 / k),
+            fill=mix(INK_RGB, BALL["ghost"], 0.22 / k),
         )
     img.paste(stamp, (x - size // 2, y - size // 2), stamp)
     ball_rim(d, x, y, size * 0.449, max(1, round(scale * 3)))

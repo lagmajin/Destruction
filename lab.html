@@ -119,7 +119,7 @@ const presets=/*PRESETS*/[], offline=presets.length>0;
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
 const materials=/*MATERIALS*/{};
 const dominoStyle=/*DOMINO*/{};
-const ballStops=/*BALL*/[];
+const ballStyle=/*BALL*/{};
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -691,12 +691,12 @@ function syncStressModes(){
 
 function paintBall(x,y,alpha=1,radius=48){
   const grad=ctx.createRadialGradient(x-16,y-18,0,x,y,radius);
-  for(const [stop,color] of ballStops)grad.addColorStop(stop,color);
+  for(const [stop,color] of ballStyle.stops)grad.addColorStop(stop,color);
   ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=grad;
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
   // Upper-left rim light.
   ctx.globalAlpha=alpha*.55;
-  ctx.strokeStyle='#ffe9c2';ctx.lineWidth=Math.max(1,radius*.06);
+  ctx.strokeStyle=ballStyle.rim;ctx.lineWidth=Math.max(1,radius*.06);
   ctx.beginPath();ctx.arc(x-1.2,y-1.2,radius*.94,Math.PI*1.05,Math.PI*1.7);ctx.stroke();
   ctx.restore();
 }

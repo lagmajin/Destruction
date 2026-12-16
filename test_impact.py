@@ -148,17 +148,23 @@ class FractureTests(unittest.TestCase):
         from pathlib import Path
 
         from lab import page
-        from palette import BALL, BALL_RINGS, ball_color
+        from palette import BALL, BALL_RINGS, ball_color, ball_rim_rgb
         from render import sphere
 
         self.assertEqual(ball_color(0), (255, 230, 172))
         self.assertEqual(ball_color(0.56), (255, 128, 67))
         self.assertEqual(ball_color(1), (198, 53, 35))
+        self.assertEqual(ball_rim_rgb(), (255, 233, 194))
+        self.assertEqual(BALL["ghost"], (255, 128, 67))
         self.assertEqual(BALL_RINGS, 49)
         self.assertEqual(sphere().size, (98, 98))
         # render.py samples the ramp; the browser receives the same stops.
         self.assertIn("ball_color(", Path("render.py").read_text())
         self.assertIn(json.dumps(BALL, separators=(",", ":")), page([]))
+        # Rim and ghost are not repeated as literals in the renderers.
+        for name in ("render.py", "chain_movie.py", "bend_movie.py", "closeup.py"):
+            self.assertNotIn("(255, 128, 67)", Path(name).read_text())
+        self.assertNotIn("#ffe9c2", Path("lab.html").read_text())
 
     def test_studio_props(self):
         from pathlib import Path
