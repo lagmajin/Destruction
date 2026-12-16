@@ -72,7 +72,17 @@ def draw(sim, snapshot=None):
                     if heat
                     else color
                 )
-                d.polygon([(x, y + offset) for x, y in poly], fill)
+                pts = [(x, y + offset) for x, y in poly]
+                # Offset highlight and a quiet material rim, as in render.py.
+                d.polygon(
+                    [(x - 1.2, y - 1.2) for x, y in pts],
+                    mix(fill, (255, 255, 255), 0.3),
+                )
+                rim = {
+                    "wood": mix(fill, (107, 58, 30), 0.6),
+                    "concrete": mix(fill, (201, 208, 216), 0.5),
+                }.get(layer.material, mix(fill, (234, 255, 255), 0.5))
+                d.polygon(pts, fill, rim, 1)
         d.text((104, 340 + offset), f"0{level + 1}", font=TITLE, anchor="mm", fill=edge)
         count = len(layer.detached)
         d.text((1178, 340 + offset), str(count), font=TITLE, anchor="mm", fill=edge)
