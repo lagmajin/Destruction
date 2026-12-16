@@ -6,13 +6,24 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
 
 from impact import HZ, Impact
-from render import font, sphere
+from render import font, mix, sphere
 from secondary import visible_fragments
 
 W, H = 1600, 900
 BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-TITLE = ImageFont.truetype(BOLD, 40)
-BODY = ImageFont.truetype(BOLD, 25)
+
+
+def jp(size):
+    for path in (BOLD, "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+TITLE = jp(40)
+BODY = jp(25)
 LABEL = font(22)
 BALL = sphere().resize((490, 490), Image.Resampling.BICUBIC)
 INK = "#0a121e"
@@ -61,13 +72,40 @@ def frame(sim, time, chapter, text, zoom, rate):
         if t < 1:
             u, v = tip
             d.ellipse((u - 4, v - 4, u + 4, v + 4), "white")
-    for tick, i, shape, _ in visible_fragments(sim):
+    arrival = getattr(sim, "arrival", {})
+    peak = max(arrival.values(), default=0.0)
+    split_flash = {}
+    if sim.secondary and sim.secondary.splits:
+        peak_ratio = max(split["ratio"] for split in sim.secondary.splits)
+        for split in sim.secondary.splits:
+            for child in split["children"]:
+                split_flash[child] = split["ratio"] / peak_ratio
+    for tick, i, shape, material in visible_fragments(sim):
         pts = [project(shape.body.local_to_world(v)) for v in shape.get_vertices()]
         k = i * 19 % 54
-        d.polygon(pts, (23 + k, 141 + k, 193 + k), INK, max(1, int(scale * 0.65)))
-        d.line(pts[:2], "#c4ffff", max(1, int(scale * 0.8)))
-        if time - tick < 4:
-            d.line(pts + [pts[0]], "white", 2)
+        fill = (23 + k, 141 + k, 193 + k)
+        age = time - tick
+        strength = max(
+            arrival.get(i, 0.0) / peak if peak else 0.0,
+            split_flash.get(i, 0.0),
+        )
+        flash = max(0.0, 1 - age / 12) * strength
+        if flash:
+            fill = mix(fill, (255, 255, 255), 0.45 * flash)
+        d.polygon(pts, fill, INK, max(1, int(scale * 0.65)))
+        # Material rim, matching the other renderers.
+        if material == "wood":
+            d.line(pts + [pts[0]], "#6b3a1e", max(1, int(scale * 0.7)))
+            d.line(pts[:2], "#ffd294", max(1, int(scale * 0.8)))
+        elif material == "concrete":
+            d.line(pts + [pts[0]], "#c9d0d8", max(1, int(scale * 0.7)))
+        else:
+            d.line(pts + [pts[0]], "#1c3a4a", max(1, int(scale * 0.5)))
+            d.line(pts[:2], "#eaffff", max(1, int(scale * 0.8)))
+        if flash > 0.05:
+            d.line(
+                pts + [pts[0]], "white", max(1, int(scale * (0.4 + 1.2 * flash)))
+            )
     size = round(scale * 98)
     x, y = project(sim.ball.position)
     stamp = ball(size)
