@@ -87,6 +87,7 @@ def ball_color(t):
 
 # Linear RGB props for the 3D studio: floor, steel, inlay stripe, ball.
 STUDIO_PROPS = {
+    "world": (0.085, 0.116, 0.18),
     "floor": (0.027, 0.041, 0.07),
     "steel": (0.11, 0.16, 0.24),
     "stripe": (0.59, 0.85, 0.88),

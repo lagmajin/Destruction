@@ -25,7 +25,7 @@ scene.render.resolution_y = 720
 scene.render.resolution_percentage = 100
 scene.render.use_persistent_data = True
 scene.world = b.data.worlds.new("Midnight")
-scene.world.color = (0.085, 0.116, 0.18)
+scene.world.color = STUDIO_PROPS["world"]
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
 

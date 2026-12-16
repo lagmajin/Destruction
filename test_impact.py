@@ -171,7 +171,9 @@ class FractureTests(unittest.TestCase):
 
         from palette import STUDIO_PROPS
 
-        self.assertEqual(set(STUDIO_PROPS), {"floor", "steel", "stripe", "orange"})
+        self.assertEqual(
+            set(STUDIO_PROPS), {"world", "floor", "steel", "stripe", "orange"}
+        )
         for value in STUDIO_PROPS.values():
             self.assertEqual(len(value), 3)
             self.assertTrue(all(0 <= v <= 1 for v in value))
