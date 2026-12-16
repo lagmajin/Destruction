@@ -148,6 +148,13 @@ class FractureTests(unittest.TestCase):
         self.assertGreater(len(cracked.cracks), 5)
         self.assertFalse(cracked.detached)
         self.assertEqual(len({c[2:4] for c in cracked.cracks}), len(cracked.cracks))
+        # The display is a network: some edges are side branches off the
+        # least-cost tree, not part of it.
+        parents = {}
+        cracked.panel.wave(cracked.first_point, cracked.hits[0]["ratio"], parents=parents)
+        tree = {tuple(sorted((i, j))) for j, i in parents.items()}
+        edges = {tuple(sorted(c[4:6])) for c in cracked.cracks}
+        self.assertTrue(edges - tree)
         cells = {cracked.cracks[0][4], cracked.cracks[0][5]}
         for start, end, a, b, i, j in cracked.cracks:
             # Edges follow the wave tree, so each one touches the front so far.

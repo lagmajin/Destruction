@@ -260,11 +260,35 @@ class Panel:
             return tick + field[i][0] * hz / (speed * 2.8)
 
         out = []
+        drawn = set()
         for j, i in parents.items():
             if load[j] < .5:
                 continue
             key = self.shared.get((min(i, j), max(i, j)))
             if key is None:
                 continue
+            drawn.add(key)
             out.append((arrival(i), arrival(j), *key, i, j))
+        # Side branches: the strongest seam from a cell that the tree did not
+        # use. Superposed load can stay high there, so the display becomes a
+        # network instead of one spanning tree.
+        for j in parents:
+            if load[j] < .6:
+                continue
+            best = None
+            for k in self.neighbors[j]:
+                key = self.shared.get((min(j, k), max(j, k)))
+                if key is None or key in drawn or k not in field:
+                    continue
+                if k == parents.get(j) or parents.get(k) == j:
+                    continue
+                if load[k] >= .6 and (best is None or load[k] > load[best]):
+                    best = k
+            if best is None:
+                continue
+            key = self.shared[(min(j, best), max(j, best))]
+            drawn.add(key)
+            start, end = sorted((arrival(j), arrival(best)))
+            if end > start:
+                out.append((start, end, *key, j, best))
         return sorted(out)
