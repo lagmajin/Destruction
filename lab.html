@@ -393,6 +393,10 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
   }
   ctx.restore();
 }
+function hash01(n){
+  n=(n^61)^(n>>>16);n=Math.imul(n,9);n^=n>>>4;
+  n=Math.imul(n,0x27d4eb2d);n^=n>>>15;return (n>>>0)/4294967296;
+}
 function paintTrail(x,y,vx,vy,color,span=6){
   if(Math.hypot(vx,vy)<1.5)return;
   const tx=x-vx*span,ty=y-vy*span;
@@ -592,6 +596,27 @@ function draw(){
       ctx.fillRect(-7.5,-44,15,88);
       ctx.fillStyle='#35734b';ctx.fillRect(-7.5,-28,15,5);
       ctx.restore();
+      // A tile that turns between frames is in contact: sparks at the top
+      // edge and a small dust puff at the base.
+      const spin=later?Math.abs(later[i][2]-angle)/dt*data.hz:0;
+      if(spin>.5){
+        const heat=Math.min(1,spin/3),bucket=Math.floor(tick/6);
+        const tipX=x+44*Math.sin(angle),tipY=y-44*Math.cos(angle);
+        ctx.save();ctx.globalAlpha=.35+.55*heat;ctx.strokeStyle='#d2fbff';ctx.lineWidth=1;
+        for(let k=0;k<4;k++){
+          const a=hash01(i*97+k*13+bucket*7)*Math.PI*2,r0=3,r1=r0+4+7*heat;
+          ctx.beginPath();ctx.moveTo(tipX+Math.cos(a)*r0,tipY+Math.sin(a)*r0);
+          ctx.lineTo(tipX+Math.cos(a)*r1,tipY+Math.sin(a)*r1);ctx.stroke();
+        }
+        ctx.restore();
+        for(let k=0;k<3;k++){
+          const px=x+(hash01(i*31+k*7+bucket)*2-1)*7;
+          const py=y+44-hash01(i*53+k*11+bucket)*3;
+          ctx.globalAlpha=.3*heat;ctx.fillStyle='#c4bcae';
+          ctx.beginPath();ctx.arc(px,py,1.5+hash01(i+k+bucket)*1.8,0,Math.PI*2);ctx.fill();
+        }
+        ctx.globalAlpha=1;
+      }
     });
   }
   paintPieces(data,f,count);

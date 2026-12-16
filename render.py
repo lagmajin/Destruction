@@ -9,7 +9,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from domino import Domino
 from fracture import MATERIALS
-from impact import Impact
+from impact import HZ, Impact
 from secondary import visible_fragments
 
 PALETTE = {
@@ -76,6 +76,7 @@ class Scene:
                     max(1, round(3 * ss)),
                 )
         self.local = [p.get_vertices() for p in sim.parts]
+        self._tile_state = None
 
     def _split_material(self, split):
         child = split["children"][0]
@@ -177,6 +178,35 @@ class Scene:
             d.ellipse(
                 (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
                 fill=mix(INK, colour, fade),
+            )
+
+    @staticmethod
+    def _domino_contact(d, s, tile, heat, i, tick):
+        """Sparks at a turning tile's top edge and dust at its base."""
+        rng = random.Random(i * 131 + tick // 5)
+        tip = tile.local_to_world((0, -44))
+        for _ in range(4):
+            angle = rng.uniform(0, 2 * math.pi)
+            inner = 3.0
+            outer = inner + 4 + 7 * heat
+            d.line(
+                (
+                    (tip.x + math.cos(angle) * inner) * s,
+                    (tip.y + math.sin(angle) * inner) * s,
+                    (tip.x + math.cos(angle) * outer) * s,
+                    (tip.y + math.sin(angle) * outer) * s,
+                ),
+                mix(INK, (210, 251, 255), heat),
+                max(1, round(s)),
+            )
+        base = tile.local_to_world((0, 44))
+        for _ in range(3):
+            px = base.x + rng.uniform(-7, 7)
+            py = base.y - rng.uniform(0, 4)
+            radius = (1.5 + rng.uniform(0, 2)) * s
+            d.ellipse(
+                (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
+                fill=mix(INK, (196, 188, 170), 0.3 * heat),
             )
 
     def frame(self):
@@ -368,6 +398,8 @@ class Scene:
                 (w / 2, h / 2),
                 (-w / 2, h / 2),
             ]
+            previous = self._tile_state
+            angles_now = [t.angle for t in sim.tiles]
             for i, tile in enumerate(sim.tiles):
                 tile_pts = [
                     (p[0] * s, p[1] * s)
@@ -403,6 +435,16 @@ class Scene:
                     "#23746b",
                     4 * s,
                 )
+                if previous is None or previous[0] >= sim.tick:
+                    continue
+                # A tile that turned since the last output frame is in
+                # contact: sparks at the top edge, dust at the base.
+                span = abs(angles_now[i] - previous[1][i])
+                spin = span / ((sim.tick - previous[0]) / HZ)
+                if spin <= 0.5:
+                    continue
+                self._domino_contact(d, s, tile, min(1.0, spin / 3), i, sim.tick)
+            self._tile_state = (sim.tick, angles_now)
         x, y = sim.ball.position
         # Faint afterimages behind the ball, fading with age and radius.
         for k in (3, 2, 1):
