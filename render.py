@@ -322,11 +322,13 @@ class Scene:
             shade = (i * 17) % 53 - 25
             color = tuple(c + shade for c in self.color)
             generation = 0
+            root = i
             material = sim.material
             if sim.secondary:
                 piece = sim.secondary.live.get(shape)
                 if piece:
                     generation = piece.generation
+                    root = piece.root
                     material = piece.material
             age = sim.tick - born
             velocity = shape.body.velocity
@@ -339,6 +341,12 @@ class Scene:
             if material == "glass":
                 # Translucent glass blends toward the background in RGB.
                 color = mix(INK, color, 0.78 - 0.05 * min(generation, 2))
+            # Detached fragments keep the stress tint of their root cell.
+            stress = min(1.0, arrival.get(root, 0.0) / peak) if peak else 0.0
+            if stress:
+                color = mix(
+                    color, hsl(200 - 160 * stress, 90, 56 + 18 * stress), 0.3 * stress
+                )
             cx = sum(p[0] for p in pts) / len(pts)
             cy = sum(p[1] for p in pts) / len(pts)
             if material == "concrete":

@@ -497,8 +497,8 @@ function paintPieces(run,frame,count){
       vx=(next[k]-frame[k])/(next[0]-frame[0]);vy=(next[k+1]-frame[k+1])/(next[0]-frame[0]);
     }
     paintTrail(x,y,vx,vy,root.style[1]);
-    paintPiece(root,x,y,a,tick-run.events[j][0],true,Math.hypot(vx,vy),0,
-      Math.min(1,(run.amplitudes?.[i]||0)/peakAmp));
+    paintPiece(root,x,y,a,tick-run.events[j][0],true,Math.hypot(vx,vy),
+      stressOn?Math.min(1,(run.amplitudes?.[i]||0)/peakAmp):0);
   }
   for(const chip of chips){
     const {birth,id,poses}=chip.source;
@@ -513,7 +513,10 @@ function paintPieces(run,frame,count){
       const vx=(q[1]-p[1])/(q[0]-p[0]),vy=(q[2]-p[2])/(q[0]-p[0]);
       const x=p[1]+a*(q[1]-p[1]),y=p[2]+a*(q[2]-p[2]);
       paintTrail(x,y,vx,vy,chip.style[1]);
-      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true,Math.hypot(vx,vy),0,chip.flash);
+      // Children inherit the stress tint of the root cell they came from.
+      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true,Math.hypot(vx,vy),
+        stressOn?Math.min(1,(run.amplitudes?.[chip.source.root]||0)/peakAmp):0,
+        chip.flash);
     }else paintPiece(chip,p[1],p[2],p[3],tick-birth,true);
   }
 }
