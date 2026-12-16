@@ -338,8 +338,16 @@ class Scene:
                     if heat
                     else self.color
                 )
+                # A quiet version of the fragment rim for the intact panel.
+                rim = {
+                    "wood": mix(colour, (107, 58, 30), 0.6),
+                    "concrete": mix(colour, (201, 208, 216), 0.5),
+                }.get(sim.material, mix(colour, (234, 255, 255), 0.5))
                 d.polygon(
-                    [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]], colour
+                    [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]],
+                    colour,
+                    outline=rim,
+                    width=max(1, round(s)),
                 )
         if peak:
             self._stress_legend(d, s)
