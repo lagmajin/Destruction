@@ -258,6 +258,23 @@ class Scene:
             )
 
     @staticmethod
+    def _impact_dust(d, x, y, material, age, ident, s):
+        """Material-tinted dust drifting out from a ball contact."""
+        base = MATERIAL_SPARK.get(material, MATERIAL_SPARK["concrete"])
+        rng = random.Random(ident * 977 + 53)
+        fade = 1 - age / 20
+        for _ in range(6):
+            angle = rng.uniform(0, 2 * math.pi)
+            dist = (1.5 + rng.uniform(0, 2)) * age
+            px = x + math.cos(angle) * dist
+            py = y + math.sin(angle) * dist - age * 0.3
+            radius = (1.2 + rng.uniform(0, 1.5)) * (1 + age / 25) * s
+            d.ellipse(
+                (px * s - radius, py * s - radius, px * s + radius, py * s + radius),
+                fill=mix(INK, base, fade * 0.45),
+            )
+
+    @staticmethod
     def _domino_contact(d, s, tile, heat, i, tick):
         """Sparks at a turning tile's top edge and dust at its base."""
         rng = random.Random(i * 131 + tick // 5)
@@ -520,6 +537,8 @@ class Scene:
                     )
             if spark and age < 10:
                 self._impact_sparks(d, x, y, sim.material, age, t, s)
+            if spark and age < 20:
+                self._impact_dust(d, x, y, sim.material, age, t, s)
         if sim.secondary:
             # Fast floor contacts raise a short-lived puff whose look follows
             # the material: glass glints, wood splinters, concrete powder.

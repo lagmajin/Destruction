@@ -1200,6 +1200,20 @@ function drawImpactFlash(){
         ctx.stroke();
       }
     }
+    if(age<20){
+      // A short dust puff drifts out with the sparks, tinted by material.
+      ctx.globalAlpha=(1-age/20)*.35;
+      ctx.fillStyle=`rgb(${base[0]},${base[1]},${base[2]})`;
+      for(let n=0;n<6;n++){
+        const ang=hash01(Math.round(t)*13+n*29)*Math.PI*2;
+        const dist=(1.5+hash01(n*7+Math.round(t))*2)*age;
+        const px=x+Math.cos(ang)*dist,py=y+Math.sin(ang)*dist-age*.3;
+        ctx.beginPath();
+        ctx.arc(px,py,(1.2+hash01(n)*1.5)*(1+age/25),0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
     ctx.restore();
   }
 }
