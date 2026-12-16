@@ -332,6 +332,12 @@ class Scene:
             if material == "glass":
                 # Translucent glass blends toward the background in RGB.
                 color = mix(INK, color, 0.78 - 0.05 * min(generation, 2))
+            # A newly separated cell flashes with the amplitude that broke it.
+            flash = max(0.0, 1 - age / 12) * (
+                min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
+            )
+            if flash:
+                color = mix(color, (255, 255, 255), 0.45 * flash)
             if velocity.length > 60:
                 # Short tapered afterimage behind fast shards, fading to ink.
                 head = shape.body.position
@@ -354,10 +360,12 @@ class Scene:
             d.line(
                 pts[:2],
                 mix(self.edge_rgb, (255, 255, 255), 0.25 * heat),
-                max(1, round((2 - 0.6 * heat) * s)),
+                max(1, round((2 - 0.6 * heat + 2 * flash) * s)),
             )
             if age < 10:
-                d.line(pts + [pts[0]], "#fff9e7", 2 * s)
+                d.line(
+                    pts + [pts[0]], "#fff9e7", max(1, round((1 + 2 * flash) * s))
+                )
             if sim.material == "wood":
                 a, b = max(
                     ((a, b) for a in pts for b in pts),

@@ -930,18 +930,24 @@ function lift(hex,t){
   const m=v=>Math.round(v+(255-v)*t);
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
-function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
+function paintPiece(shape,x,y,a,age,active,speed=0,heat=0,flash=0){
   const [,fill,edge]=shape.style;
   const generation=shape.generation||0;
   // Later generations are smaller shards and fast ones catch the light:
   // the fill lifts with both, the rim brightens with speed.
   const fine=generation>1,glow=Math.min(1,speed/1.5);
   const tone=lift(fill,(generation>1?.10:generation?.04:0)+.18*glow);
+  // A newly separated cell flashes with the amplitude that broke it.
+  const born=active&&flash>0?Math.max(0,1-age/12)*flash:0;
   ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);
   // Glass reads as translucent; wood and concrete stay opaque.
   const glass=shape.material==='glass';
   ctx.fillStyle=tone;ctx.globalAlpha=glass?(fine?.7:.8):(fine?.86:1);
   ctx.fill(shape.face);ctx.globalAlpha=1;
+  if(born>0){
+    ctx.globalAlpha=.45*born;ctx.fillStyle='#ffffff';
+    ctx.fill(shape.face);ctx.globalAlpha=1;
+  }
   if(heat>0){
     // Faint stress-field tint: cool where the wave was weak, warm where strong.
     ctx.globalAlpha=.3*heat;
@@ -952,7 +958,7 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0){
   ctx.lineWidth=(active?1.15:1.7)*(fine?.8:1);ctx.stroke(shape.face);
   if(active){
     ctx.strokeStyle=glow>.35?lift(edge,.3*glow):edge;
-    ctx.lineWidth=(fine?1.0:1.5)+glow*.6;ctx.stroke(shape.rim);
+    ctx.lineWidth=(fine?1.0:1.5)+glow*.6+2*born;ctx.stroke(shape.rim);
     if(shape.material==='wood' && shape.local){
       // One grain line between the farthest vertices, as in the Pillow renderer.
       let best=null,bestD=-1;
@@ -1009,7 +1015,8 @@ function paintPieces(run,frame,count){
       vx=(next[k]-frame[k])/(next[0]-frame[0]);vy=(next[k+1]-frame[k+1])/(next[0]-frame[0]);
     }
     paintTrail(x,y,vx,vy,root.style[1]);
-    paintPiece(root,x,y,a,tick-run.events[j][0],true,Math.hypot(vx,vy));
+    paintPiece(root,x,y,a,tick-run.events[j][0],true,Math.hypot(vx,vy),0,
+      Math.min(1,(run.amplitudes?.[i]||0)/peakAmp));
   }
   for(const chip of chips){
     const {birth,id,poses}=chip.source;
