@@ -231,12 +231,17 @@ class Panel:
                     held.add(j)
         return set(range(len(self.polys))) - held - detached
 
-    def cracks(self, x, ratio, tick, hz):
-        """Incipient cracks along the wave front. They can arrest before separation."""
+    def cracks(self, x, ratio, tick, hz, *, field=None, parents=None):
+        """Incipient cracks along the wave front. They can arrest before separation.
+
+        A caller that already solved the field for separation can pass it
+        in, together with its parent cells, to avoid a second solve.
+        """
         if ratio < 0.82:
             return []
-        parents = {}
-        field = self.wave(V(x, 306), ratio, parents=parents)
+        if field is None or parents is None:
+            parents = {}
+            field = self.wave(V(x, 306), ratio, parents=parents)
         # Superpose every path's contribution for the display, capped at the
         # source amplitude. Separation still uses the least-cost field.
         decay = max(self.spec.reach, 1.0) * (1 + max(ratio, 0))

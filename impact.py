@@ -102,14 +102,19 @@ class Impact:
             {"tick": self.tick, "energy": energy, "damage": self.damage, "ratio": ratio}
         )
         old = {c[2:4] for c in self.cracks}
-        for crack in self.panel.cracks(self.ball.position.x, ratio, self.tick, HZ):
+        # Solve the wave once and share it between the display and separation.
+        parents = {}
+        field = self.panel.wave(
+            pm.Vec2d(self.ball.position.x, 306), ratio, parents=parents
+        )
+        for crack in self.panel.cracks(
+            self.ball.position.x, ratio, self.tick, HZ, field=field, parents=parents
+        ):
             if crack[2:4] not in old:
                 self.cracks.append(crack)
         # Even a wave that cannot separate a cell on its own deposits the
         # part of its amplitude near the local strength.
-        self._deposit(
-            self.panel.wave(pm.Vec2d(self.ball.position.x, 306), ratio), 53
-        )
+        self._deposit(field, 53)
         if ratio < 1:
             self.damage = min(0.95, self.damage + 0.125 * energy**2)
         else:
