@@ -168,6 +168,12 @@ def check(page, url, bundle, folder):
             f"data.params.mass===36 && data.params.secondary==={enabled} && !$('run').disabled"
         )
     assert page.evaluate("data.splits.length") == 53
+    # Secondary splits raise dust at their contact point, tinted by material.
+    assert page.evaluate("""()=>{
+      const hit=data.splits[0];
+      return emitDust(data).some(p=>Math.abs(p.start-hit.tick)<=5
+        && Math.hypot(p.x-hit.point[0],p.y-hit.point[1])<30);
+    }""")
     page.click("#toFloor")
     page.click("#zoom")
     assert page.is_visible("#details")
