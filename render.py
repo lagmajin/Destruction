@@ -68,6 +68,17 @@ def sphere():
     return image
 
 
+def farthest_pair(pts):
+    """The two points furthest apart, used for the wood grain line."""
+    best, span = None, -1.0
+    for i, a in enumerate(pts):
+        for b in pts[i + 1 :]:
+            distance = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+            if distance > span:
+                best, span = (a, b), distance
+    return best
+
+
 def ball_rim(d, x, y, radius, width=3):
     """Warm crescent on the ball's upper-left edge."""
     d.arc(
@@ -458,6 +469,9 @@ class Scene:
                     mix(self.edge_rgb, (255, 214, 150), 0.2),
                     max(1, round(s)),
                 )
+                grain = farthest_pair(pts)
+                if grain:
+                    d.line(grain, "#92502c", max(1, round(s)))
             elif material == "concrete":
                 d.line(
                     pts + [pts[0]],

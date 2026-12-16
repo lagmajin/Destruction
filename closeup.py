@@ -7,7 +7,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
 from palette import MATERIALS
-from render import ball_rim, font, mix, sphere
+from render import ball_rim, farthest_pair, font, mix, sphere
 from secondary import visible_fragments
 
 W, H = 1600, 900
@@ -115,6 +115,9 @@ def frame(sim, time, chapter, text, zoom, rate):
         if material == "wood":
             d.line(pts + [pts[0]], "#6b3a1e", max(1, int(scale * 0.7)))
             d.line(pts[:2], "#ffd294", max(1, int(scale * 0.8)))
+            grain = farthest_pair(pts)
+            if grain:
+                d.line(grain, "#92502c", max(1, int(scale * 0.5)))
         elif material == "concrete":
             d.line(pts + [pts[0]], "#c9d0d8", max(1, int(scale * 0.7)))
         else:

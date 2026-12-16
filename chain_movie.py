@@ -6,7 +6,16 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
 from playback import flatten_fields
-from render import PALETTE, Scene, ball_rim, font, hsl, mix, sphere
+from render import (
+    PALETTE,
+    Scene,
+    ball_rim,
+    farthest_pair,
+    font,
+    hsl,
+    mix,
+    sphere,
+)
 from secondary import visible_fragments
 
 INK = "#0a121e"
@@ -119,6 +128,9 @@ def draw(sim, snapshot=None):
         if material == "wood":
             d.line(pts + [pts[0]], "#6b3a1e", 2)
             d.line(pts[:2], mix(ImageColor.getrgb(edge), (255, 214, 150), 0.2), 1)
+            grain = farthest_pair(pts)
+            if grain:
+                d.line(grain, "#92502c", 1)
         elif material == "concrete":
             d.line(pts + [pts[0]], "#c9d0d8", 2)
         else:

@@ -9,7 +9,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 from collisions import Collision
 from impact import HZ, Impact
 from palette import MATERIALS
-from render import MATERIAL_EDGE, Scene, font, mix
+from render import MATERIAL_EDGE, Scene, farthest_pair, font, mix
 
 W, H = 1600, 900
 BG = "#09121e"
@@ -91,6 +91,9 @@ def shard(d, pts, born, age, material="glass", flash=1):
     if material == "wood":
         d.line(pts + [pts[0]], "#6b3a1e", 2)
         d.line(pts[:2], "#ffd294", 1)
+        grain = farthest_pair(pts)
+        if grain:
+            d.line(grain, "#92502c", 1)
     elif material == "concrete":
         d.line(pts + [pts[0]], "#c9d0d8", 2)
     else:
