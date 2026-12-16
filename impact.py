@@ -123,9 +123,11 @@ class Impact:
     def _deposit(self, field, delay_ref):
         """Store one wave's amplitude per cell and schedule finished cells.
 
-        A cell separates once its accumulated amplitude reaches 1. Only
-        arrivals within a factor two of that strength are stored, so weak
-        elastic waves leave no lasting damage.
+        A cell separates once its accumulated amplitude reaches 1. With an
+        arrival amplitude A and stored damage H, separation needs H + A >= 1
+        and the arrival leaves H' = H + max(0, A - 0.9) behind. Only arrivals
+        within 10% of the local strength store damage, so weak elastic waves
+        leave none and the stored value stays close to the actual excess.
         """
         for i, (cost, amp) in field.items():
             if i in self.detached:
@@ -135,7 +137,7 @@ class Impact:
                 delay = math.ceil(max(0, cost - delay_ref) * HZ / self.spec.wave)
                 self.schedule.setdefault(self.tick + delay, []).append(i)
             # Only arrivals near the local strength leave lasting damage.
-            self.rupture[i] = held + max(0.0, amp - .5)
+            self.rupture[i] = held + max(0.0, amp - .9)
 
     def _check_return(self):
         """Rearm only after the ball has cleared all still-bonded cells."""

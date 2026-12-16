@@ -165,14 +165,14 @@ class FractureTests(unittest.TestCase):
 
     def test_repeated_load(self):
         sim = run(Impact(mass=12, drops=8), 3 * HZ)
-        self.assertEqual(len(sim.hits), 3)
-        self.assertEqual(sim.duration, 5 * HZ)
+        self.assertEqual(len(sim.hits), 2)
+        self.assertEqual(sim.duration, 4 * HZ)
         # Each drop deposits damage, so ratios rise until the stored
-        # amplitude completes cells on the second hit.
+        # amplitude plus the rebound wave completes cells after the second hit.
         self.assertLess(sim.hits[0]["ratio"], sim.hits[1]["ratio"])
         self.assertLess(sim.hits[1]["ratio"], 1)
-        self.assertEqual([h["failed"] for h in sim.returns], [False])
-        self.assertEqual(sim.events[0][0], sim.hits[1]["tick"])
+        self.assertEqual([h["failed"] for h in sim.returns], [False, True])
+        self.assertEqual(sim.events[0][0], sim.returns[-1]["tick"])
         self.assertEqual(len({c[2:4] for c in sim.cracks}), len(sim.cracks))
         # After the first separation no further drops are reset; the ball
         # may still re-hit the panel on its own.
@@ -182,8 +182,8 @@ class FractureTests(unittest.TestCase):
         from lab import settings, simulate
 
         playback = simulate(settings("mass=12&drops=8"))
-        self.assertEqual(playback["frames"][-1][0], 5 * HZ)
-        self.assertEqual(playback["markers"], [255, 419, 735, 1215])
+        self.assertEqual(playback["frames"][-1][0], 4 * HZ)
+        self.assertEqual(playback["markers"], [255, 419, 735, 899])
         for row in playback["frames"]:
             self.assertEqual(
                 len(row), 3 + 3 * sum(tick < row[0] for tick, *_ in playback["events"])
