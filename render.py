@@ -13,6 +13,7 @@ from impact import HZ, Impact
 from secondary import visible_fragments
 
 from palette import (
+    BACKGROUND,
     BALL,
     BALL_RINGS,
     DOMINO,
@@ -31,7 +32,7 @@ PALETTE = {
     name: (ImageColor.getrgb(fill), edge)
     for name, (_, fill, edge) in MATERIALS.items()
 }
-INK = ImageColor.getrgb("#0a1220")
+INK = ImageColor.getrgb(BACKGROUND)
 MATERIAL_SPARK = SPARK_BASES
 # Ring colours share the same edge values as the fragment rims.
 MATERIAL_EDGE = {name: edge for name, (_, _, edge) in MATERIALS.items()}
@@ -121,7 +122,7 @@ class Scene:
         )
         self.color, self.edge = PALETTE[sim.material]
         self.edge_rgb = ImageColor.getrgb(self.edge)
-        self.base = Image.new("RGB", (1280 * ss, 720 * ss), "#0a1220")
+        self.base = Image.new("RGB", (1280 * ss, 720 * ss), BACKGROUND)
         d = ImageDraw.Draw(self.base)
         for y in range(2, 642, 40):
             for x in range(0, 1280, 40):
@@ -759,7 +760,7 @@ def movie(path, scenes):
         if domino:
             steps = [8] * 152 + [1] * 168 + [4] * 72 + [8] * 90
         for step in steps:
-            frame = Image.new("RGB", size, "#0a1220")
+            frame = Image.new("RGB", size, BACKGROUND)
             d = ImageDraw.Draw(frame)
             for row, scene in enumerate(scenes):
                 sim = scene.sim

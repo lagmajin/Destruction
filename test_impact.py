@@ -231,13 +231,24 @@ class FractureTests(unittest.TestCase):
         from render import DOMINO as RENDER_DOMINO
 
         self.assertIs(RENDER_DOMINO, DOMINO)
-        from palette import FLASH
+        from palette import BACKGROUND, FLASH
 
         for table in (DUST, DOMINO, FLASH, RIMS, SPARK_BASES, SPARK_ACCENTS):
             self.assertIn(json.dumps(table, separators=(",", ":")), html)
+        self.assertIn(BACKGROUND, html)
         for name in ("render.py", "bend_movie.py", "lab.html"):
             source = Path(name).read_text()
             for value in FLASH.values():
+                self.assertNotIn(value, source)
+        for name in (
+            "render.py",
+            "chain_movie.py",
+            "bend_movie.py",
+            "closeup.py",
+            "secondary_movie.py",
+        ):
+            source = Path(name).read_text()
+            for value in ("#0a1220", "#0a121e", "#09121e"):
                 self.assertNotIn(value, source)
         # Rim colours are no longer repeated in the renderers.
         for name in ("render.py", "chain_movie.py", "secondary_movie.py", "closeup.py"):

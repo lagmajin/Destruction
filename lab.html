@@ -12,7 +12,7 @@ small,footer,label{color:#9baabb;font-size:13px}header small,output,.right{margi
 h1{font-size:clamp(22px,3vw,34px);margin:30px 0 24px}h2{margin:0 0 24px;font-size:18px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 298px;gap:20px;align-items:start}
 aside,section{border:1px solid #313941;border-radius:14px;background:#151c24;overflow:hidden}
-aside{padding:24px}canvas{display:block;width:100%;height:auto;background:#09111c}
+aside{padding:24px}canvas{display:block;width:100%;height:auto;background:/*BACKGROUND*/#09111c}
 button,select,input[type=number]{color:inherit;background:#222d39;border:1px solid #3b4652;border-radius:7px;font:inherit;padding:9px 12px;cursor:pointer}
 button:hover,select:hover{border-color:#bdff72}button[aria-pressed=true]{border-color:#bdff72;color:#bdff72;background:#253629}
 button:disabled{opacity:.55}input[type=range]{accent-color:#bdff72;width:100%;cursor:pointer;margin:12px 0}
@@ -122,6 +122,7 @@ const dominoStyle=/*DOMINO*/{};
 const ballStyle=/*BALL*/{};
 const rims=/*RIMS*/{};
 const flashColours=/*FLASH*/{};
+const sceneInk=/*BACKGROUND*/'#09111c';
 const masses=[12,13,14,18,24,36,48];
 let zoom=false, duration=1440;
 let material='glass', data, playing=false, tick=0, last=0, index=0;
@@ -741,7 +742,7 @@ function draw(){
   while(index>0 && frames[index][0]>tick)index--;
   const f=frames[index], count=f.length/3-1;
   const [name,color,edge]=materials[p.material];
-  ctx.fillStyle='#09111c';ctx.fillRect(0,0,1280,720);
+  ctx.fillStyle=sceneInk;ctx.fillRect(0,0,1280,720);
   ctx.save();
   if(zoom){
     const y=p.stack?Math.min(data.height-195,Math.max(225,f[2]+60)):330;

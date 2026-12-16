@@ -7,7 +7,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from bending import HZ, Beam
-from palette import BALL as BALL_STYLE, FLASH, MATERIALS
+from palette import BACKGROUND, BALL as BALL_STYLE, FLASH, MATERIALS
 from render import ball_rim, font, hsl, mix, sphere
 
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
@@ -26,7 +26,7 @@ def jp(size):
 BIG = jp(33)
 SMALL = jp(23)
 MONO = font(23)
-INK = "#0a121e"
+INK = BACKGROUND
 BALL = sphere()
 CYAN = MATERIALS["elastic"][2]
 LIME = MATERIALS["plastic"][2]

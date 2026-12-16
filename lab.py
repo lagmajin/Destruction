@@ -16,6 +16,7 @@ from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
 from palette import (
+    BACKGROUND,
     BALL,
     DOMINO,
     DUST,
@@ -239,6 +240,8 @@ def page(presets):
         .replace("/*DOMINO*/{}", json.dumps(DOMINO, separators=(",", ":")))
         .replace("/*RIMS*/{}", json.dumps(RIMS, separators=(",", ":")))
         .replace("/*FLASH*/{}", json.dumps(FLASH, separators=(",", ":")))
+        .replace("/*BACKGROUND*/'#09111c'", repr(BACKGROUND))
+        .replace("/*BACKGROUND*/#09111c", BACKGROUND)
         .replace("/*BALL*/{}", json.dumps(BALL, separators=(",", ":")))
         .replace("/*DUST*/{}", json.dumps(DUST, separators=(",", ":")))
         .replace("/*SPARKBASES*/{}", json.dumps(SPARK_BASES, separators=(",", ":")))

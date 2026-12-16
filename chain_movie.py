@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from cascade import HZ, Cascade
-from palette import BALL as BALL_STYLE, RIMS
+from palette import BACKGROUND, BALL as BALL_STYLE, RIMS
 from playback import flatten_fields
 from render import (
     PALETTE,
@@ -19,7 +19,7 @@ from render import (
 )
 from secondary import visible_fragments
 
-INK = "#0a121e"
+INK = BACKGROUND
 INK_RGB = ImageColor.getrgb(INK)
 LIGHT = "#eef4fa"
 MUTED = "#8799ae"

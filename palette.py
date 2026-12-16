@@ -10,6 +10,9 @@ labels, impact-flash and hinge-marker accents. Those are deliberate art
 choices per scene, not material identity.
 """
 
+# Scene background, shared by every renderer.
+BACKGROUND = "#0a121e"
+
 MATERIALS = {
     "elastic": ("弾性", "#68c3e3", "#7fe6fc"),
     "plastic": ("塑性", "#a5ca71", "#c0f980"),
@@ -131,5 +134,5 @@ def studio_materials():
         "Glaze": srgb_linear(fill),
         "Core": srgb_linear(edge),
         "Fresh surface": srgb_linear(mix_hex(edge, "#ffffff", 0.35)),
-        "Inner glaze": srgb_linear(mix_hex(fill, "#0a121e", 0.25)),
+        "Inner glaze": srgb_linear(mix_hex(fill, BACKGROUND, 0.25)),
     }

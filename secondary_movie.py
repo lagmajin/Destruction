@@ -8,11 +8,11 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from collisions import Collision
 from impact import HZ, Impact
-from palette import MATERIALS, RIMS
+from palette import BACKGROUND, MATERIALS, RIMS
 from render import MATERIAL_EDGE, Scene, farthest_pair, font, mix
 
 W, H = 1600, 900
-BG = "#09121e"
+BG = BACKGROUND
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
 

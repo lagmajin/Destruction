@@ -6,7 +6,7 @@ from functools import lru_cache
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from impact import HZ, Impact
-from palette import BALL as BALL_STYLE, MATERIALS, RIMS
+from palette import BACKGROUND, BALL as BALL_STYLE, MATERIALS, RIMS
 from render import ball_rim, farthest_pair, font, mix, sphere
 from secondary import visible_fragments
 
@@ -27,7 +27,7 @@ TITLE = jp(40)
 BODY = jp(25)
 LABEL = font(22)
 BALL = sphere().resize((490, 490), Image.Resampling.BICUBIC)
-INK = "#0a121e"
+INK = BACKGROUND
 INK_RGB = ImageColor.getrgb(INK)
 ACCENT = "#bafa78"
 
