@@ -324,6 +324,15 @@ function resimulate(){
   if(el('physics').checked)physicalPoses();else classicPoses();
   draw(frame);
 }
+function lightTile(tile){
+  const canvas=document.createElement('canvas');
+  canvas.width=tile.width;canvas.height=tile.height;
+  const g=canvas.getContext('2d');
+  g.drawImage(tile,0,0);
+  g.globalCompositeOperation='source-in';
+  g.fillStyle='#eaffff';g.fillRect(0,0,canvas.width,canvas.height);
+  return canvas;
+}
 function rebuild(){
   const word=el('word').value.trim(), random=randomStream(seed);
   const font=el('font').value==='sans'?'"Noto Sans CJK JP","Yu Gothic",sans-serif':'"Noto Serif CJK JP","Yu Mincho",serif';
@@ -369,7 +378,7 @@ function rebuild(){
     const speed=(230+random()*510)*(1.25-Math.min(1,Math.hypot(dx,dy)/950)*.55);
     const mode=el('mode').value;
     const delay=mode==='sweep'?x/W*.95:Math.hypot(dx,dy)/1500;
-    pieces.push({tile,x,y,w,h,hull:convexHull(ids,left,top,w,h),delay:delay+random()*.055,
+    pieces.push({tile,glow:lightTile(tile),x,y,w,h,hull:convexHull(ids,left,top,w,h),delay:delay+random()*.055,
       vx:mode==='sweep'?80+random()*260:Math.cos(angle)*speed,
       vy:mode==='rise'?-speed:mode==='sweep'?-random()*220:Math.sin(angle)*speed-105,
       spin:(random()-.5)*10,tilt:random()*6,fade:1.1+random()*.68});
@@ -428,6 +437,9 @@ function draw(f){
         ctx.shadowColor=hexAlpha(ink,.45*heat);
         ctx.shadowBlur=5+15*heat;
       }
+      // Offset highlight leaves a lit bevel on the upper-left edge.
+      ctx.save();ctx.translate(-1.2,-1.2);ctx.globalAlpha=alpha*.4;
+      ctx.drawImage(p.glow,-p.w/2,-p.h/2);ctx.restore();
       ctx.drawImage(p.tile,-p.w/2,-p.h/2);
       if(el('heat').checked && el('physics').checked){
         // Warm tint over the shard by the hardest contact it took.

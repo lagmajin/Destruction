@@ -45,6 +45,10 @@ def check(page, folder):
         el('physics').checked=true;resimulate();
         return classic!==rigid&&checksum()===rigid;
     }""")
+    # Every shard carries its lit bevel copy.
+    assert frame.evaluate(
+        "pieces.every(p=>p.glow && p.glow.width===p.tile.width)"
+    )
     # Contact strength is normalised per piece for the heat overlay.
     assert frame.evaluate(
         "pieceHeat.length===pieces.length && pieceHeat.some(v=>v>0)"

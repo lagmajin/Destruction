@@ -361,6 +361,15 @@ function resimulate(){
   if(el(&#x27;physics&#x27;).checked)physicalPoses();else classicPoses();
   draw(frame);
 }
+function lightTile(tile){
+  const canvas=document.createElement(&#x27;canvas&#x27;);
+  canvas.width=tile.width;canvas.height=tile.height;
+  const g=canvas.getContext(&#x27;2d&#x27;);
+  g.drawImage(tile,0,0);
+  g.globalCompositeOperation=&#x27;source-in&#x27;;
+  g.fillStyle=&#x27;#eaffff&#x27;;g.fillRect(0,0,canvas.width,canvas.height);
+  return canvas;
+}
 function rebuild(){
   const word=el(&#x27;word&#x27;).value.trim(), random=randomStream(seed);
   const font=el(&#x27;font&#x27;).value===&#x27;sans&#x27;?&#x27;&quot;Noto Sans CJK JP&quot;,&quot;Yu Gothic&quot;,sans-serif&#x27;:&#x27;&quot;Noto Serif CJK JP&quot;,&quot;Yu Mincho&quot;,serif&#x27;;
@@ -406,7 +415,7 @@ function rebuild(){
     const speed=(230+random()*510)*(1.25-Math.min(1,Math.hypot(dx,dy)/950)*.55);
     const mode=el(&#x27;mode&#x27;).value;
     const delay=mode===&#x27;sweep&#x27;?x/W*.95:Math.hypot(dx,dy)/1500;
-    pieces.push({tile,x,y,w,h,hull:convexHull(ids,left,top,w,h),delay:delay+random()*.055,
+    pieces.push({tile,glow:lightTile(tile),x,y,w,h,hull:convexHull(ids,left,top,w,h),delay:delay+random()*.055,
       vx:mode===&#x27;sweep&#x27;?80+random()*260:Math.cos(angle)*speed,
       vy:mode===&#x27;rise&#x27;?-speed:mode===&#x27;sweep&#x27;?-random()*220:Math.sin(angle)*speed-105,
       spin:(random()-.5)*10,tilt:random()*6,fade:1.1+random()*.68});
@@ -465,6 +474,9 @@ function draw(f){
         ctx.shadowColor=hexAlpha(ink,.45*heat);
         ctx.shadowBlur=5+15*heat;
       }
+      // Offset highlight leaves a lit bevel on the upper-left edge.
+      ctx.save();ctx.translate(-1.2,-1.2);ctx.globalAlpha=alpha*.4;
+      ctx.drawImage(p.glow,-p.w/2,-p.h/2);ctx.restore();
       ctx.drawImage(p.tile,-p.w/2,-p.h/2);
       if(el(&#x27;heat&#x27;).checked &amp;&amp; el(&#x27;physics&#x27;).checked){
         // Warm tint over the shard by the hardest contact it took.
