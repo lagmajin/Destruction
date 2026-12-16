@@ -380,6 +380,21 @@ function draw(f){
         speed=Math.hypot(poses[n]-poses[o],poses[n+1]-poses[o+1]);
       }
       const heat=Math.min(1,speed/18);
+      // Afterimages from the previously displayed frame. Reversing flips
+      // which source frame that is.
+      const back=el('reverse').checked?src+1:src-1;
+      if(heat>.06 && back>=0 && back<=120){
+        const earlier=back*pieces.length*STRIDE;
+        for(let k=1;k<=2;k++){
+          const q=earlier+i*STRIDE,a=poses[q+3];
+          if(a<=0)continue;
+          ctx.save();
+          ctx.translate(poses[q],poses[q+1]);ctx.rotate(poses[q+2]);
+          ctx.scale(poses[q+4],1);ctx.globalAlpha=a*(.18/k);
+          ctx.drawImage(p.tile,-p.w/2,-p.h/2);
+          ctx.restore();
+        }
+      }
       ctx.save();ctx.translate(x,y);ctx.rotate(poses[o+2]);
       ctx.scale(poses[o+4],1);ctx.globalAlpha=alpha;
       if(heat>.06){
