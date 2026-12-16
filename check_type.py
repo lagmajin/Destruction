@@ -45,6 +45,10 @@ def check(page, folder):
         el('physics').checked=true;resimulate();
         return classic!==rigid&&checksum()===rigid;
     }""")
+    # Contact strength is normalised per piece for the heat overlay.
+    assert frame.evaluate(
+        "pieceHeat.length===pieces.length && pieceHeat.some(v=>v>0)"
+    )
     # Notes from before collisions existed restore the classic motion.
     assert frame.evaluate("""()=>{
         const note=settings();delete note.physics;

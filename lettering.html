@@ -53,6 +53,10 @@ footer{margin-top:14px}#info{color:#bdff72}
 <label>書体<select id="font"><option value="sans">ゴシック</option><option value="serif">明朝</option></select></label>
 <label>動き<select id="mode"><option value="burst">放射状</option><option value="sweep">左から崩壊</option><option value="rise">浮遊・拡散</option></select></label>
 <label><input type="checkbox" id="physics" checked>文字片の剛体衝突</label>
+<label><input type="checkbox" id="heat" checked>接触の強さ
+<span style="display:inline-flex;align-items:center;gap:5px;margin-left:6px;color:#8fa3b8">
+<span>弱</span><span style="width:60px;height:7px;border-radius:4px;background:linear-gradient(90deg,hsl(200 90% 56%),hsl(120 90% 65%),hsl(40 90% 74%))"></span><span>強</span>
+</span></label>
 <label>文字色<input type="color" id="ink" value="#baff66"></label>
 <label>背景色<input type="color" id="bg" value="#101624"></label>
 <label><input type="checkbox" id="alpha">背景を透明にする</label>
@@ -165,8 +169,9 @@ function sat(a,b){
   }
   return {nx,ny,depth:best,px:(axp+bxp)/2,py:(ayp+byp)/2};
 }
-// Contact sparks recorded during the rigid precomputation.
-let sparkEvents=[],physicsFrame=0;
+// Contact sparks recorded during the rigid precomputation, and the strongest
+// normalised hit each piece took (for the heat overlay).
+let sparkEvents=[],pieceHeat=[],physicsFrame=0;
 function hash01(n){
   n=(n^61)^(n>>>16);n=Math.imul(n,9);n^=n>>>4;
   n=Math.imul(n,0x27d4eb2d);n^=n>>>15;return (n>>>0)/4294967296;
@@ -181,7 +186,8 @@ function resolve(a,b,c){
   let rvy=(b.vy+b.omega*rbx)-(a.vy+a.omega*rax);
   const vn=rvx*c.nx+rvy*c.ny;
   if(vn<-260 && sparkEvents.length<4000){
-    sparkEvents.push({t:physicsFrame,x:c.px,y:c.py,v:-vn,n:sparkEvents.length});
+    sparkEvents.push({t:physicsFrame,x:c.px,y:c.py,v:-vn,n:sparkEvents.length,
+      ids:[a.id,b.id]});
   }
   if(vn<=0){
     const raN=rax*c.ny-ray*c.nx,rbN=rbx*c.ny-rby*c.nx;
@@ -208,7 +214,8 @@ function resolveFloor(b,px,py){
   const rx=px-b.x,ry=py-b.y,approach=b.vy+b.omega*rx;
   if(approach<=0)return;
   if(approach>260 && sparkEvents.length<4000){
-    sparkEvents.push({t:physicsFrame,x:px,y:py,v:approach,n:sparkEvents.length});
+    sparkEvents.push({t:physicsFrame,x:px,y:py,v:approach,n:sparkEvents.length,
+      ids:[b.id]});
   }
   const rn=-rx,j=(1+.22)*approach/(b.invMass+rn*rn*b.invI);
   b.vy-=j*b.invMass;b.omega+=rn*j*b.invI;
@@ -305,6 +312,11 @@ if(Math.abs(b.omega)>1e-9){const _fw=Math.max(0,1-b.dragRot*Math.abs(b.omega)*dt
     }
     for(const b of bodies)if(b.active&&!b.off&&!b.dead&&!b.asleep){b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.omega*dt}
   }
+  // Strongest normalised contact per piece, for the heat overlay.
+  const peak=Math.max(1,...sparkEvents.map(e=>e.v));
+  pieceHeat=new Array(pieces.length).fill(0);
+  for(const e of sparkEvents)for(const id of e.ids)
+    pieceHeat[id]=Math.max(pieceHeat[id],e.v/peak);
 }
 function resimulate(){
   if(!pieces.length){draw(frame);return}
@@ -417,6 +429,19 @@ function draw(f){
         ctx.shadowBlur=5+15*heat;
       }
       ctx.drawImage(p.tile,-p.w/2,-p.h/2);
+      if(el('heat').checked && el('physics').checked){
+        // Warm tint over the shard by the hardest contact it took.
+        const contactHeat=pieceHeat[i]||0;
+        if(contactHeat>.05){
+          ctx.save();
+          ctx.shadowBlur=0;ctx.globalAlpha=.3*contactHeat;
+          ctx.fillStyle=`hsl(${200-160*contactHeat} 90% ${56+18*contactHeat}%)`;
+          ctx.beginPath();
+          for(const [hx,hy] of p.hull)ctx.lineTo(hx-p.w/2,hy-p.h/2);
+          ctx.closePath();ctx.fill();
+          ctx.restore();
+        }
+      }
       // The finest shards keep a lit rim, and speed brightens it further.
       const fine=p.w*p.h<800;
       if(fine||heat>.2){
@@ -505,6 +530,7 @@ let rebuildTimer=0,resimTimer=0;
 const scheduleRebuild=()=>{clearTimeout(rebuildTimer);rebuildTimer=setTimeout(()=>{rebuild();peak()},120)};
 const scheduleResim=()=>{clearTimeout(resimTimer);resimTimer=setTimeout(()=>{resimulate();peak()},80)};
 el('physics').onchange=()=>{pause();clearTimeout(resimTimer);resimulate();peak()};
+el('heat').onchange=()=>draw(frame);
 for(const id of ['word','font','ink','density','mode']){
   el(id).oninput=()=>{
     pause();

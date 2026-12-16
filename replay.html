@@ -90,6 +90,10 @@ footer{margin-top:14px}#info{color:#bdff72}
 &lt;label&gt;書体&lt;select id=&quot;font&quot;&gt;&lt;option value=&quot;sans&quot;&gt;ゴシック&lt;/option&gt;&lt;option value=&quot;serif&quot;&gt;明朝&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;
 &lt;label&gt;動き&lt;select id=&quot;mode&quot;&gt;&lt;option value=&quot;burst&quot;&gt;放射状&lt;/option&gt;&lt;option value=&quot;sweep&quot;&gt;左から崩壊&lt;/option&gt;&lt;option value=&quot;rise&quot;&gt;浮遊・拡散&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;
 &lt;label&gt;&lt;input type=&quot;checkbox&quot; id=&quot;physics&quot; checked&gt;文字片の剛体衝突&lt;/label&gt;
+&lt;label&gt;&lt;input type=&quot;checkbox&quot; id=&quot;heat&quot; checked&gt;接触の強さ
+&lt;span style=&quot;display:inline-flex;align-items:center;gap:5px;margin-left:6px;color:#8fa3b8&quot;&gt;
+&lt;span&gt;弱&lt;/span&gt;&lt;span style=&quot;width:60px;height:7px;border-radius:4px;background:linear-gradient(90deg,hsl(200 90% 56%),hsl(120 90% 65%),hsl(40 90% 74%))&quot;&gt;&lt;/span&gt;&lt;span&gt;強&lt;/span&gt;
+&lt;/span&gt;&lt;/label&gt;
 &lt;label&gt;文字色&lt;input type=&quot;color&quot; id=&quot;ink&quot; value=&quot;#baff66&quot;&gt;&lt;/label&gt;
 &lt;label&gt;背景色&lt;input type=&quot;color&quot; id=&quot;bg&quot; value=&quot;#101624&quot;&gt;&lt;/label&gt;
 &lt;label&gt;&lt;input type=&quot;checkbox&quot; id=&quot;alpha&quot;&gt;背景を透明にする&lt;/label&gt;
@@ -202,8 +206,9 @@ function sat(a,b){
   }
   return {nx,ny,depth:best,px:(axp+bxp)/2,py:(ayp+byp)/2};
 }
-// Contact sparks recorded during the rigid precomputation.
-let sparkEvents=[],physicsFrame=0;
+// Contact sparks recorded during the rigid precomputation, and the strongest
+// normalised hit each piece took (for the heat overlay).
+let sparkEvents=[],pieceHeat=[],physicsFrame=0;
 function hash01(n){
   n=(n^61)^(n&gt;&gt;&gt;16);n=Math.imul(n,9);n^=n&gt;&gt;&gt;4;
   n=Math.imul(n,0x27d4eb2d);n^=n&gt;&gt;&gt;15;return (n&gt;&gt;&gt;0)/4294967296;
@@ -218,7 +223,8 @@ function resolve(a,b,c){
   let rvy=(b.vy+b.omega*rbx)-(a.vy+a.omega*rax);
   const vn=rvx*c.nx+rvy*c.ny;
   if(vn&lt;-260 &amp;&amp; sparkEvents.length&lt;4000){
-    sparkEvents.push({t:physicsFrame,x:c.px,y:c.py,v:-vn,n:sparkEvents.length});
+    sparkEvents.push({t:physicsFrame,x:c.px,y:c.py,v:-vn,n:sparkEvents.length,
+      ids:[a.id,b.id]});
   }
   if(vn&lt;=0){
     const raN=rax*c.ny-ray*c.nx,rbN=rbx*c.ny-rby*c.nx;
@@ -245,7 +251,8 @@ function resolveFloor(b,px,py){
   const rx=px-b.x,ry=py-b.y,approach=b.vy+b.omega*rx;
   if(approach&lt;=0)return;
   if(approach&gt;260 &amp;&amp; sparkEvents.length&lt;4000){
-    sparkEvents.push({t:physicsFrame,x:px,y:py,v:approach,n:sparkEvents.length});
+    sparkEvents.push({t:physicsFrame,x:px,y:py,v:approach,n:sparkEvents.length,
+      ids:[b.id]});
   }
   const rn=-rx,j=(1+.22)*approach/(b.invMass+rn*rn*b.invI);
   b.vy-=j*b.invMass;b.omega+=rn*j*b.invI;
@@ -342,6 +349,11 @@ if(Math.abs(b.omega)&gt;1e-9){const _fw=Math.max(0,1-b.dragRot*Math.abs(b.omega)
     }
     for(const b of bodies)if(b.active&amp;&amp;!b.off&amp;&amp;!b.dead&amp;&amp;!b.asleep){b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.omega*dt}
   }
+  // Strongest normalised contact per piece, for the heat overlay.
+  const peak=Math.max(1,...sparkEvents.map(e=&gt;e.v));
+  pieceHeat=new Array(pieces.length).fill(0);
+  for(const e of sparkEvents)for(const id of e.ids)
+    pieceHeat[id]=Math.max(pieceHeat[id],e.v/peak);
 }
 function resimulate(){
   if(!pieces.length){draw(frame);return}
@@ -454,6 +466,19 @@ function draw(f){
         ctx.shadowBlur=5+15*heat;
       }
       ctx.drawImage(p.tile,-p.w/2,-p.h/2);
+      if(el(&#x27;heat&#x27;).checked &amp;&amp; el(&#x27;physics&#x27;).checked){
+        // Warm tint over the shard by the hardest contact it took.
+        const contactHeat=pieceHeat[i]||0;
+        if(contactHeat&gt;.05){
+          ctx.save();
+          ctx.shadowBlur=0;ctx.globalAlpha=.3*contactHeat;
+          ctx.fillStyle=`hsl(${200-160*contactHeat} 90% ${56+18*contactHeat}%)`;
+          ctx.beginPath();
+          for(const [hx,hy] of p.hull)ctx.lineTo(hx-p.w/2,hy-p.h/2);
+          ctx.closePath();ctx.fill();
+          ctx.restore();
+        }
+      }
       // The finest shards keep a lit rim, and speed brightens it further.
       const fine=p.w*p.h&lt;800;
       if(fine||heat&gt;.2){
@@ -542,6 +567,7 @@ let rebuildTimer=0,resimTimer=0;
 const scheduleRebuild=()=&gt;{clearTimeout(rebuildTimer);rebuildTimer=setTimeout(()=&gt;{rebuild();peak()},120)};
 const scheduleResim=()=&gt;{clearTimeout(resimTimer);resimTimer=setTimeout(()=&gt;{resimulate();peak()},80)};
 el(&#x27;physics&#x27;).onchange=()=&gt;{pause();clearTimeout(resimTimer);resimulate();peak()};
+el(&#x27;heat&#x27;).onchange=()=&gt;draw(frame);
 for(const id of [&#x27;word&#x27;,&#x27;font&#x27;,&#x27;ink&#x27;,&#x27;density&#x27;,&#x27;mode&#x27;]){
   el(id).oninput=()=&gt;{
     pause();
