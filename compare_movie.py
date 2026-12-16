@@ -3,7 +3,7 @@
 import base64
 from pathlib import Path
 
-from palette import BACKGROUND
+from palette import BACKGROUND, SPLIT_LABELS
 from rebound_movie import export_movie
 
 
@@ -53,8 +53,8 @@ def frames(page):
             text('二次破砕  '+(i?'ON':'OFF'),x+40,73,accent,34);
             text((n+a+b)+' 片',x+620,73,'#f2f8ff',34);
             text('板から分離  '+n,x+40,776,'#dde6ef',26);
-            text('破片同士  +'+a,x+312,776,'#ffad66',26);
-            text('床  +'+b,x+594,776,'#c4ff85',26);
+            text('破片同士  +'+a,x+312,776,PAIR_LABEL,26);
+            text('床  +'+b,x+594,776,FLOOR_LABEL,26);
           });
           g.fillStyle='#344a60';g.fillRect(799,18,2,780);
           g.fillRect(40,815,1520,3);
@@ -63,7 +63,9 @@ def frames(page):
           text('同一時刻で比較',700,870,'#b9c9da',24);
           text((t/480).toFixed(3)+' s',1430,870,'#95edfc',26);
           return film.toDataURL('image/jpeg',.97).split(',')[1];
-        }""".replace("SCENE_INK", repr(BACKGROUND))
+        }""".replace("SCENE_INK", repr(BACKGROUND)).replace(
+            "PAIR_LABEL", repr(SPLIT_LABELS["pair"])
+        ).replace("FLOOR_LABEL", repr(SPLIT_LABELS["floor"]))
         image = page.evaluate(script, tick)
         yield base64.b64decode(image)
 

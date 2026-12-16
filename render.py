@@ -552,7 +552,9 @@ class Scene:
                     split["tick"],
                     split["point"][0],
                     split["point"][1],
-                    MATERIAL_EDGE.get(self._split_material(split), "#c4ff85"),
+                    MATERIAL_EDGE.get(
+                        self._split_material(split), MATERIALS["glass"][2]
+                    ),
                     False,
                     split["kind"] == "floor",
                 )

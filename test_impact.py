@@ -239,6 +239,12 @@ class FractureTests(unittest.TestCase):
             source = Path(name).read_text()
             for value in EFFECTS.values():
                 self.assertNotIn(value, source)
+        from palette import SPLIT_LABELS
+
+        for name in ("render.py", "lab.html", "compare_movie.py"):
+            source = Path(name).read_text()
+            for value in SPLIT_LABELS.values():
+                self.assertNotIn(value, source)
         self.assertIn(BACKGROUND, html)
         for name in ("render.py", "bend_movie.py", "lab.html"):
             source = Path(name).read_text()

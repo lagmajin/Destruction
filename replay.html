@@ -1290,7 +1290,7 @@ function updateSplits(){
     // The ring takes the fragment material's edge colour; a dashed ring
     // still marks floor contacts.
     const material=data.levels.findLast(l=>l.start<=hit.root)?.material;
-    ctx.strokeStyle=material?materials[material][2]:'#c4ff85';
+    ctx.strokeStyle=material?materials[material][2]:materials.glass[2];
     ctx.setLineDash(hit.kind==='floor'?[4,3]:[]);
     ctx.beginPath();ctx.arc(...hit.point,6+elapsed*.69,0,Math.PI*2);ctx.stroke();
     ctx.setLineDash([]);ctx.restore();

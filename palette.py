@@ -44,6 +44,9 @@ LETTERING = {
     "spark": "#d2fbff",
 }
 
+# Label accents for the two split kinds in the comparison movie.
+SPLIT_LABELS = {"pair": "#ffad66", "floor": "#c4ff85"}
+
 # Shared stroke and flash colours for fragments and cracks.
 EFFECTS = {
     "outline": "#071422",
