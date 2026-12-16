@@ -98,6 +98,7 @@ class Front:
     def __init__(self, panel, root, amplitude, tick=0):
         self.panel = panel
         self.tick = tick
+        self.start = tick
         self.decay = max(panel.spec.reach, 1.0) * (1 + max(amplitude, 0))
         self.reached = {root: (tick, amplitude)}
         self.queue = [(tick, 0.0, root, amplitude)]
@@ -121,8 +122,11 @@ class Front:
                 nxt = amp * WAVE_TRANSMISSION * math.exp(-step / decay)
                 if nxt < ARREST:
                     continue
-                delay = math.ceil(step * hz / panel.spec.wave)
-                heapq.heappush(self.queue, (tick + delay, cost + step, j, nxt))
+                total = cost + step
+                heapq.heappush(
+                    self.queue,
+                    (self.start + math.ceil(total * hz / panel.spec.wave), total, j, nxt),
+                )
         self.tick = until
         return fresh
 
