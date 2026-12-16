@@ -349,11 +349,16 @@ function geometry(run){
       local:poly.map(([x,y])=>[x-cx,y-cy])};
   });
   run.events.forEach(([,i],j)=>roots[i].slot=j);
-  const chips=(run.children||[]).map(c=>({
-    ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0,
-    material:roots[c.root].material,local:c.poly,
-    generation:run.splits?.find(s=>s.children.includes(c.id))?.generation||1
-  }));
+  const peakRatio=Math.max(1e-6,...(run.splits||[]).map(s=>s.ratio));
+  const chips=(run.children||[]).map(c=>{
+    const split=run.splits?.find(s=>s.children.includes(c.id));
+    return {
+      ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0,
+      material:roots[c.root].material,local:c.poly,
+      generation:split?.generation||1,
+      flash:split?Math.min(1,split.ratio/peakRatio):0
+    };
+  });
   const ends=new Map(),exitPose=new Map(),causes={pair:[],floor:[]};
   for(const split of run.splits||[]){
     ends.set(split.parent,split.tick);
@@ -470,7 +475,7 @@ function paintPieces(run,frame,count){
       const vx=(q[1]-p[1])/(q[0]-p[0]),vy=(q[2]-p[2])/(q[0]-p[0]);
       const x=p[1]+a*(q[1]-p[1]),y=p[2]+a*(q[2]-p[2]);
       paintTrail(x,y,vx,vy,chip.style[1]);
-      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true,Math.hypot(vx,vy));
+      paintPiece(chip,x,y,p[3]+a*(q[3]-p[3]),tick-birth,true,Math.hypot(vx,vy),0,chip.flash);
     }else paintPiece(chip,p[1],p[2],p[3],tick-birth,true);
   }
 }

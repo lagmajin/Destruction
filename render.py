@@ -293,6 +293,13 @@ class Scene:
         d = ImageDraw.Draw(img)
         arrival = getattr(sim, "arrival", {})
         peak = max(arrival.values(), default=0.0)
+        # Children of a secondary split flash with their split's ratio.
+        split_flash = {}
+        if sim.secondary and sim.secondary.splits:
+            peak_ratio = max(sp["ratio"] for sp in sim.secondary.splits)
+            for split in sim.secondary.splits:
+                for child in split["children"]:
+                    split_flash[child] = split["ratio"] / peak_ratio
         for i, shape in enumerate(sim.parts):
             if i not in sim.detached:
                 heat = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
@@ -332,10 +339,11 @@ class Scene:
             if material == "glass":
                 # Translucent glass blends toward the background in RGB.
                 color = mix(INK, color, 0.78 - 0.05 * min(generation, 2))
-            # A newly separated cell flashes with the amplitude that broke it.
-            flash = max(0.0, 1 - age / 12) * (
-                min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
-            )
+            # A newly separated cell flashes with the amplitude that broke it;
+            # split children use the ratio of their split.
+            strength = min(1.0, arrival.get(i, 0.0) / peak) if peak else 0.0
+            strength = max(strength, split_flash.get(i, 0.0))
+            flash = max(0.0, 1 - age / 12) * strength
             if flash:
                 color = mix(color, (255, 255, 255), 0.45 * flash)
             if velocity.length > 60:
