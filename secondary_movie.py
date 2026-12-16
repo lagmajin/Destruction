@@ -13,9 +13,20 @@ from render import Scene, font
 W, H = 1600, 900
 BG = "#09121e"
 JP = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-LARGE = ImageFont.truetype(JP, 39)
-NORMAL = ImageFont.truetype(JP, 28)
-SMALL = ImageFont.truetype(JP, 20)
+
+
+def jp(size):
+    for path in (JP, "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+LARGE = jp(39)
+NORMAL = jp(28)
+SMALL = jp(20)
 MONO = font(22)
 GREEN = "#c7fa83"
 CYAN = "#79e7ff"
@@ -57,15 +68,24 @@ def burst(d, x, y, age, floor):
         d.line((u, v, u + math.cos(angle) * 6, v + math.sin(angle) * 6), color, 2)
 
 
-def shard(d, pts, born, age):
+def shard(d, pts, born, age, material="glass", flash=1):
     color = "#27abc7" if born % 2 == 0 else "#40c7d6"
     d.polygon([(x + 2, y + 7) for x, y in pts], "#116179", BG, 2)
     d.polygon(pts, color, BG, 2)
     middle = tuple(sum(v) / len(pts) for v in zip(*pts))
     d.polygon([pts[0], pts[1], middle], "#64daeb")
-    d.line(pts[1:3], "#9ffaff", 3)
+    # Material rim, matching lab.html and render.py.
+    if material == "wood":
+        d.line(pts + [pts[0]], "#6b3a1e", 2)
+        d.line(pts[:2], "#ffd294", 1)
+    elif material == "concrete":
+        d.line(pts + [pts[0]], "#c9d0d8", 2)
+    else:
+        d.line(pts + [pts[0]], "#1c3a4a", 1)
+        d.line(pts[:2], "#eaffff", 2)
     if age < 0.045:
-        d.line(pts + [pts[0]], "#e1ffff", 3)
+        # Birth flash, wider for splits that released more energy.
+        d.line(pts + [pts[0]], "#e1ffff", 2 + round(2 * flash))
 
 
 def comparison(kind):
@@ -120,12 +140,26 @@ def comparison(kind):
                 )
 
             active = list(sim.secondary.live.values())
+            peak = max((sp["ratio"] for sp in sim.secondary.splits), default=1)
             for piece in active:
                 pts = [
                     project(piece.shape.body.local_to_world(v))
                     for v in piece.shape.get_vertices()
                 ]
-                shard(d, pts, piece.id, rel / HZ if piece.generation else 1)
+                ratio = 1
+                if piece.generation:
+                    split = sim.secondary.splits[
+                        (piece.id - sim.secondary.roots) // 2
+                    ]
+                    ratio = split["ratio"]
+                shard(
+                    d,
+                    pts,
+                    piece.id,
+                    rel / HZ if piece.generation else 1,
+                    piece.material,
+                    min(1, ratio / peak),
+                )
             if sim.secondary.splits:
                 u, v = project(sim.secondary.splits[0]["point"])
                 burst(d, u, v, rel / HZ, floor)
