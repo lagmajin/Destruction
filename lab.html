@@ -310,7 +310,9 @@ function drawDust(){
       if(y>floor)continue;
       const length=p.size*(p.type==='wood'?2.1:.78),a=p.phase+p.spin*t*3;
       ctx.globalAlpha=Math.min(1,strength*(1-f)**.8);
-      ctx.strokeStyle=p.type==='wood'?'#ffc688':p.type==='glass'?'#d2fbff':'#e6d9c5';
+      // Grain strokes are the material's dust colour lifted toward white.
+      const grain=dustTypes[p.type]?.rgb||dustTypes.concrete.rgb;
+      ctx.strokeStyle=`rgb(${grain.map(v=>Math.round(v+(255-v)*.2)).join(',')})`;
       ctx.lineWidth=p.size*.64;
       ctx.beginPath();ctx.moveTo(x,y);
       ctx.lineTo(x+length*Math.cos(a),y+length*Math.sin(a));ctx.stroke();
