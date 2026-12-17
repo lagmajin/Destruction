@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from bending import beam_playback
 from cascade import Cascade
+from crack_network import crack_junctions
 from domino import Domino
 from fracture import MATERIALS
 from impact import HZ, Impact
@@ -207,6 +208,7 @@ def simulate(params, stride=8):
         "hits": sim.hits,
         "returns": sim.returns,
         "cracks": sim.cracks,
+        "crackJunctions": crack_junctions(sim.cracks),
         "amplitudes": [round(a, 3) for a in amplitudes],
         "fields": fields,
         "centers": centers,

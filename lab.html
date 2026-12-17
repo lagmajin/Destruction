@@ -824,6 +824,12 @@ function draw(){
       ctx.beginPath();ctx.arc(tip[0],tip[1],1.9,0,Math.PI*2);ctx.fill();
     }
   }
+  // Mark a junction once three intact arms have reached the same vertex.
+  for(const [point,arms] of data.crackJunctions || []){
+    if(arms.filter(([time,i,j])=>time<=tick && !moved(i) && !moved(j)).length<3)continue;
+    ctx.save();ctx.globalAlpha=.65;ctx.fillStyle=edge;
+    ctx.beginPath();ctx.arc(point[0],point[1],1.7,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
   if(data.profiles){
     const line=(points,stroke,width)=>{
       ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);

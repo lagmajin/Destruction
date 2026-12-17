@@ -1,6 +1,21 @@
 """Topology of completed panel crack segments in the display model."""
 
 from collections import Counter
+from collections import defaultdict
+
+
+def crack_junctions(cracks):
+    """Return visible junctions with the arrival time and cells of each arm."""
+    arms = defaultdict(dict)
+    for start, end, a, b, i, j in cracks:
+        a, b = tuple(a), tuple(b)
+        if a == b:
+            continue
+        edge = tuple(sorted((a, b)))
+        arms[a][edge] = min(arms[a].get(edge, (float("inf"), i, j)), (start, i, j))
+        arms[b][edge] = min(arms[b].get(edge, (float("inf"), i, j)), (end, i, j))
+    return [(point, sorted(edges.values())) for point, edges in sorted(arms.items())
+            if len(edges) >= 3]
 
 
 def crack_network(cracks):

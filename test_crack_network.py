@@ -1,6 +1,6 @@
 import unittest
 
-from crack_network import crack_network
+from crack_network import crack_junctions, crack_network
 from impact import Impact
 
 
@@ -41,3 +41,19 @@ class CrackNetworkTests(unittest.TestCase):
             for start, end, a, b, *_ in cracks:
                 self.assertLessEqual(distance(a), distance(b))
                 self.assertGreater(end, start)
+
+    def test_junction_arrival_and_duplicate_edges(self):
+        a, b, c, d = (0, 0), (1, 0), (2, 0), (1, 1)
+        cracks = [seam(3, a, b), seam(5, b, c), seam(7, d, b), seam(8, b, a)]
+        self.assertEqual(crack_junctions(cracks), [(b, [(3, 0, 1), (4, 0, 1), (7, 0, 1)])])
+
+    def test_playback_contains_junctions(self):
+        from lab import settings, simulate
+
+        data = simulate(settings("mass=12"))
+        self.assertTrue(data["crackJunctions"])
+        for point, arms in data["crackJunctions"]:
+            self.assertEqual(len(point), 2)
+            self.assertGreaterEqual(len(arms), 3)
+            self.assertTrue(all(0 <= i < len(data["polys"]) and 0 <= j < len(data["polys"])
+                                for _, i, j in arms))
