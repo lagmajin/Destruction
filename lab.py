@@ -36,7 +36,8 @@ from palette import (
 from playback import SecondaryTracks, flatten_fields, pose
 from structure import structure_playback
 from vessel3d import vessel3d_playback
-from vessel_gltf import vessel_glb
+from vessel_gltf import playback_glb, vessel_glb
+from sphere3d import sphere3d_playback
 from brittle_lattice import brittle_playback
 from fatigue import fatigue_playback
 
@@ -345,6 +346,26 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/fatigue":
             data = (ROOT / "fatigue.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/sphere3d":
+            data = (ROOT / "sphere3d.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path in ("/api/sphere3d", "/api/sphere3d.glb"):
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
+                if params.keys() - {"height", "speed", "core", "level", "toughness", "material"}:
+                    raise ValueError("unknown sphere parameter")
+                values = {k: v if k == "material" else int(v) if k == "level" else float(v)
+                          for k, v in params.items()}
+                result = sphere3d_playback(**values)
+                data = playback_glb(result) if url.path.endswith(".glb") else json.dumps(
+                    result, separators=(",", ":"), allow_nan=False).encode()
+            except ModuleNotFoundError:
+                self.send_error(503, "Install requirements-3d.txt")
+                return
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "model/gltf-binary" if url.path.endswith(".glb") else "application/json"
         elif url.path == "/api/fatigue":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
@@ -454,6 +475,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", mime)
+        if url.path == "/api/sphere3d.glb":
+            self.send_header("Content-Disposition", 'attachment; filename="sphere-fracture.glb"')
         if url.path == "/api/vessel3d.glb":
             self.send_header("Content-Disposition", 'attachment; filename="vessel-fracture.glb"')
         if url.path == "/api/run":

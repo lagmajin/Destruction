@@ -59,3 +59,12 @@ class VesselGltfTests(unittest.TestCase):
             center = tuple(sum(p[i] for p in tri) / 3 for i in range(3))
             self.assertGreater(sum(a*b for a, b in zip(n, center)), 0)
             self.assertTrue(all(math.isfinite(x) for x in n))
+
+    def test_export_without_striker(self):
+        data = {"params": {"material": "ceramic"}, "fps": 25,
+                "cells": [{"vertices": [(0, 0, 0), (1, 0, 0), (0, 1, 0)], "faces": [(0, 1, 2)]}],
+                "frames": [{"poses": [[0, 0, 0, 1, 0, 0, 0]]}]}
+        doc, _ = unpack_glb(playback_glb(data))
+        self.assertEqual(len(doc["nodes"]), 1)
+        self.assertEqual(len(doc["materials"]), 1)
+        self.assertEqual(len(doc["animations"][0]["channels"]), 2)

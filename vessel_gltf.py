@@ -104,8 +104,10 @@ def playback_glb(data):
         {"name": "Ball", "pbrMetallicRoughness": {"baseColorFactor": [.8, .15, .05, 1],
                                                  "metallicFactor": 0, "roughnessFactor": .45}}]
     frames = data["frames"]
+    if "ball" not in frames[0]:
+        doc["materials"].pop()
     times = builder.floats([(i / data["fps"],) for i in range(len(frames))], "SCALAR", bounds=True)
-    animation = {"name": "Vessel fracture", "samplers": [], "channels": []}
+    animation = {"name": "Fracture", "samplers": [], "channels": []}
 
     def channel(node, path, rows, kind):
         output = builder.floats(rows, kind)
@@ -136,15 +138,16 @@ def playback_glb(data):
         doc["scenes"][0]["nodes"].append(node)
         channel(node, "translation", translations, "VEC3")
         channel(node, "rotation", rotations, "VEC4")
-    mesh = builder.mesh(sphere_triangles(), 1)
-    node = len(doc["nodes"])
-    positions = [y_up(f["ball"]) for f in frames]
-    doc["nodes"].append({"name": "Ball", "mesh": mesh, "translation": positions[0]})
-    doc["scenes"][0]["nodes"].append(node)
-    channel(node, "translation", positions, "VEC3")
+    if "ball" in frames[0]:
+        mesh = builder.mesh(sphere_triangles(), 1)
+        node = len(doc["nodes"])
+        positions = [y_up(f["ball"]) for f in frames]
+        doc["nodes"].append({"name": "Ball", "mesh": mesh, "translation": positions[0]})
+        doc["scenes"][0]["nodes"].append(node)
+        channel(node, "translation", positions, "VEC3")
     doc["animations"] = [animation]
-    doc["extras"] = {"parameters": data["params"], "strikes": data["strikes"],
-                     "loadFailures": data.get("loadFailures", [])}
+    doc["extras"] = {"parameters": data["params"], "strikes": data.get("strikes", []),
+                     "loadFailures": data.get("loadFailures", []), "events": data.get("events", [])}
     return builder.finish()
 
 

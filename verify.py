@@ -44,7 +44,7 @@ def browser_checks(include_3d):
                     time.sleep(.1)
             else:
                 raise RuntimeError("Lab server did not become ready.")
-            for script in VIEWERS + (("check_vessel3d.py",) if include_3d else ()):
+            for script in VIEWERS + (("check_vessel3d.py", "check_sphere3d.py") if include_3d else ()):
                 run(script, "--port", str(port))
             run("check_type.py")
         except BaseException:
