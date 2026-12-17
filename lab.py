@@ -352,11 +352,11 @@ class Handler(BaseHTTPRequestHandler):
             mime = "text/html; charset=utf-8"
         elif url.path == "/api/failure-modes":
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=8))
                 mode = params.pop("mode", "compression")
                 if "confinement" in params and params["confinement"] not in ("0", "1"):
                     raise ValueError("invalid confinement")
-                values = {k: (v if k in ("material", "side") else v == "1" if k == "confinement"
+                values = {k: (v if k in ("material", "side", "direction", "surface") else v == "1" if k == "confinement"
                               else int(v) if k == "seed" else float(v)) for k, v in params.items()}
                 data = json.dumps(failure_playback(mode, **values), separators=(",", ":"),
                                   allow_nan=False).encode()

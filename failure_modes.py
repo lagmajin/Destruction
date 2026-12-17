@@ -135,12 +135,27 @@ def torsion(*, turns=1.5, strength=1, material="brittle"):
             "params": {"turns": turns, "strength": strength, "material": material}}
 
 
-def thermal(*, shock=1, rate=1, material="glass", seed=7):
+def diffuse_temperature(temp, edges, broken, diffusivity):
+    """Exchange heat across intact bonds, conserving the interior sum."""
+    nxt = temp[:]
+    for i, (a, b, _) in enumerate(edges):
+        if i in broken:
+            continue
+        flux = diffusivity*(temp[b]-temp[a])
+        nxt[a] += flux
+        nxt[b] -= flux
+    return nxt
+
+
+def thermal(*, shock=1, rate=1, material="glass", seed=7, direction="cool", surface="edges"):
     if not (.5 <= shock <= 2 and .2 <= rate <= 3 and material in ("glass", "ceramic")
-            and type(seed) is int and 0 <= seed <= 9999):
+            and type(seed) is int and 0 <= seed <= 9999 and direction in ("cool", "heat")
+            and surface in ("edges", "left")):
         raise ValueError("invalid thermal parameters")
     w, h = 24, 14
-    temp = [1.]*(w*h)
+    temp = [1. if direction == "cool" else 0.]*(w*h)
+    target = 0. if direction == "cool" else 1.
+    stress = [0.]*(w*h)
     rng = random.Random(seed)
     edges = []
     for y in range(h):
@@ -151,18 +166,16 @@ def thermal(*, shock=1, rate=1, material="glass", seed=7):
     broken, frames, events = set(), [], []
     for tick in range(241):
         if tick % 4 == 0:
-            frames.append({"temperature": [round(t, 3) for t in temp], "broken": sorted(broken)})
+            frames.append({"temperature": [round(t, 3) for t in temp], "broken": sorted(broken),
+                           "stress": [round(v, 3) for v in stress]})
         if tick == 240:
             break
-        nxt = temp[:]
+        nxt = diffuse_temperature(temp, edges, broken, .18 if material == "glass" else .16)
         for y in range(h):
             for x in range(w):
                 i = y*w+x
-                neighbors = [temp[yy*w+xx] for xx, yy in ((x-1,y),(x+1,y),(x,y-1),(x,y+1))
-                             if 0 <= xx < w and 0 <= yy < h]
-                nxt[i] += .18*sum(v-temp[i] for v in neighbors)
-                if x == 0 or y == 0 or y == h-1:
-                    nxt[i] -= min(.95, .32*rate)*nxt[i]
+                if x == 0 or surface == "edges" and (y == 0 or y == h-1):
+                    nxt[i] += min(.95, .32*rate)*(target-nxt[i])
         temp = nxt
         # Recompute connected regions so separated pieces relax independently.
         adj = [[] for _ in temp]
@@ -186,14 +199,15 @@ def thermal(*, shock=1, rate=1, material="glass", seed=7):
             mean = sum(temp[a] for a in group)/len(group)
             for a in group:
                 means[a] = mean
+        stress = [max(0., means[i]-temp[i])*shock for i in range(len(temp))]
         for j, (a, b, flaw) in enumerate(edges):
-            stress = max(0., (means[a]-temp[a]+means[b]-temp[b])/2)*shock
-            if j not in broken and stress > (.25 if material == "glass" else .34)*flaw:
+            if j not in broken and (stress[a]+stress[b])/2 > (.25 if material == "glass" else .34)*flaw:
                 broken.add(j)
                 events.append((tick+1, j))
     return {"mode": "thermal", "width": w, "height": h, "edges": [(a,b) for a,b,_ in edges],
             "frames": frames, "events": events, "fps": 20,
-            "params": {"shock": shock, "rate": rate, "material": material, "seed": seed}}
+            "params": {"shock": shock, "rate": rate, "material": material, "seed": seed,
+                       "direction": direction, "surface": surface}}
 
 
 def combustion(*, exposure=1, side="top", material="paper", seed=7):

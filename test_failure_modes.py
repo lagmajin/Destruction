@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from failure_modes import combustion, compression, failure_playback, thermal, torsion
+from failure_modes import combustion, compression, diffuse_temperature, failure_playback, thermal, torsion
 
 
 class FailureModeTests(unittest.TestCase):
@@ -31,6 +31,21 @@ class FailureModeTests(unittest.TestCase):
             self.assertLessEqual(set(a["broken"]), set(b["broken"]))
             self.assertTrue(all(0 <= t <= 1 for t in b["temperature"]))
         self.assertEqual(thermal(seed=2), thermal(seed=2))
+
+    def test_thermal_insulation_and_direction(self):
+        edges = [(0, 1, 1), (1, 2, 1)]
+        values = diffuse_temperature([1., 0., 0.], edges, {0}, .18)
+        self.assertEqual(values, [1., 0., 0.])
+        values = diffuse_temperature([1., .3, 0.], edges, set(), .18)
+        self.assertAlmostEqual(sum(values), 1.3)
+        hot = thermal(direction="heat", surface="left")["frames"]
+        cold = thermal(direction="cool", surface="left")["frames"]
+        self.assertEqual(hot[0]["temperature"][0], 0)
+        self.assertEqual(cold[0]["temperature"][0], 1)
+        self.assertGreater(hot[1]["temperature"][0], 0)
+        self.assertLess(cold[1]["temperature"][0], 1)
+        self.assertTrue(hot[-1]["broken"])
+        self.assertTrue(all(0 <= t <= 1 for f in hot for t in f["temperature"]))
 
     def test_combustion_shrink_and_ash(self):
         data = combustion()
