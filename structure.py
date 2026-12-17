@@ -176,26 +176,28 @@ def collapse_sequence(frame, *, load_scale=1, strength=1, trigger=True, loss="me
     if loss not in ("member", "support"):
         raise ValueError("unknown failure type")
     removed, released = set(), set()
+    triggered = not trigger
     working = Frame(frame.nodes, frame.members, dict(frame.supports), frame.loads, frame.trigger)
     stages = []
     for step in range(len(frame.members) + 1):
         result = analyze(working, removed, load_scale, strength)
         stages.append({"removed": sorted(removed), "released": sorted(released), **result})
-        if step == 0 and trigger:
+        if result["mechanism"] or result["unsupported"]:
+            break
+        candidates = [(ratio, i) for i, ratio in enumerate(result["ratios"])
+                      if i not in removed and ratio >= 1]
+        if candidates:
+            removed.add(max(candidates)[1])
+        elif not triggered:
+            triggered = True
             if loss == "member":
                 removed.add(frame.trigger)
             else:
                 node = release_support(frame)
                 released.add(node)
                 del working.supports[node]
-            continue
-        if result["mechanism"] or result["unsupported"]:
+        else:
             break
-        candidates = [(ratio, i) for i, ratio in enumerate(result["ratios"])
-                      if i not in removed and ratio >= 1]
-        if not candidates:
-            break
-        removed.add(max(candidates)[1])
     return stages
 
 

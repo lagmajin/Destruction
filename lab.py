@@ -33,6 +33,7 @@ from palette import (
     SPARK_BASES,
 )
 from playback import SecondaryTracks, flatten_fields, pose
+from structure import structure_playback
 
 ROOT = Path(__file__).parent
 
@@ -320,6 +321,21 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/ductile":
             data = (ROOT / "ductile.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/structure":
+            data = (ROOT / "structure.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/structure":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
+                if params.keys() - {"kind", "loss", "strength", "load_scale"}:
+                    raise ValueError("unknown structure parameter")
+                data = json.dumps(structure_playback(**{k: v if k in ("kind", "loss") else float(v)
+                                                        for k, v in params.items()}),
+                                  separators=(",", ":"), allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/ductile":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
