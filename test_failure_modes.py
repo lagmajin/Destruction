@@ -79,6 +79,17 @@ class FailureModeTests(unittest.TestCase):
         self.assertGreater(bend(top)[0], 0)
         self.assertLess(bend(bottom)[1], 0)
 
+    def test_combustion_layers(self):
+        paper, wood = (combustion(material=m)["frames"] for m in ("paper", "wood"))
+        self.assertEqual(len(wood[0]["layers"]), 6)
+        self.assertLess(sum(s["char"] for s in wood[-1]["segments"]),
+                        sum(s["char"] for s in paper[-1]["segments"]))
+        for frames in (paper, wood):
+            for a, b in zip(frames, frames[1:]):
+                for old, new in zip(a["layers"], b["layers"]):
+                    for (c0, a0), (c1, a1) in zip(old, new):
+                        self.assertTrue(0 <= a0 <= a1 <= c1 <= 1 and c0 <= c1)
+
     def test_invalid_inputs(self):
         for mode, params in (("unknown", {}), ("compression", {"strain": -1}),
                              ("torsion", {"turns": math.nan}), ("thermal", {"rate": 0}),

@@ -222,7 +222,8 @@ def combustion(*, exposure=1, side="top", material="paper", seed=7):
     if not (.5 <= exposure <= 2 and side in ("top", "bottom")
             and material in ("paper", "wood") and type(seed) is int and 0 <= seed <= 9999):
         raise ValueError("invalid degradation parameters")
-    n, layers = 32, 4
+    n, layers = 32, 4 if material == "paper" else 6
+    diffusivity = .18 if material == "paper" else .14
     heat = [[0.]*n for _ in range(layers)]
     char = [[0.]*n for _ in range(layers)]
     ash = [[0.]*n for _ in range(layers)]
@@ -242,7 +243,9 @@ def combustion(*, exposure=1, side="top", material="paper", seed=7):
                 segments.append({"a": [round(x, 3), round(y, 3)], "b": [round(x1, 3), round(y1, 3)],
                                  "char": round(c, 3), "ash": round(a, 3), "angle": round(angle, 3)})
                 x, y = x1, y1
-            frames.append({"segments": segments})
+            frames.append({"segments": segments,
+                           "layers": [[[round(char[r][i], 3), round(ash[r][i], 3)]
+                                       for i in range(n)] for r in range(layers)]})
         if tick == 240:
             break
         new = [row[:] for row in heat]
@@ -250,7 +253,7 @@ def combustion(*, exposure=1, side="top", material="paper", seed=7):
             for i in range(n):
                 neighbors = [heat[rr][ii] for rr, ii in ((r-1,i),(r+1,i),(r,i-1),(r,i+1))
                              if 0 <= rr < layers and 0 <= ii < n]
-                new[r][i] = heat[r][i]+.18*sum(v-heat[r][i] for v in neighbors)
+                new[r][i] = heat[r][i]+diffusivity*sum(v-heat[r][i] for v in neighbors)
                 if i < 2 and r == (0 if side == "top" else layers-1):
                     new[r][i] += .25*exposure*(1-new[r][i])
                 char[r][i] = min(1., char[r][i]+max(0., new[r][i]-.3)*.045*variation[r][i])
