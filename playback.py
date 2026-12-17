@@ -99,5 +99,6 @@ class SecondaryTracks:
         return {
             "landings": self.model.landings if self.model else [],
             "splits": self.model.splits if self.model else [],
+            "friction": self.model.friction.events if self.model else [],
             "children": self.tracks,
         }

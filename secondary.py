@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import pymunk as pm
 
+from airborne import FrictionEvents, friction_work
+
 # Air density scale in the pixel/second units used by this demo. Fragments are
 # treated as flat plates; the drag coefficient of a plate normal to the flow is
 # about 1.2. The factor is small because the simulated "air" is scaled down so
@@ -152,9 +154,32 @@ class Secondary:
         self.landed = set()
         self.rest = {}
         self.merges = []
+        self.friction = FrictionEvents()
         self.tick = 0
         for pair in ((CHIP, FLOOR), (CHIP, CHIP), (CHIP, FINES)):
-            space.on_collision(*pair, begin=self._impact)
+            space.on_collision(*pair, begin=self._impact, post_solve=self._slide)
+        for pair in ((FINES, FLOOR), (FINES, FINES), (CHIP, 0), (FINES, 0)):
+            space.on_collision(*pair, post_solve=self._slide)
+
+    def _slide(self, arbiter, space, data):
+        if len(self.friction.events) >= self.friction.limit:
+            return
+        a, b = arbiter.shapes
+        first, second = self.live.get(a), self.live.get(b)
+        if first is None and second is None:
+            return
+        contact = arbiter.contact_point_set
+        if not contact.points:
+            return
+        p = sum((q.point_a + q.point_b for q in contact.points), pm.Vec2d(0, 0)) / (2 * len(contact.points))
+        relative = a.body.velocity_at_world_point(p) - b.body.velocity_at_world_point(p)
+        speed = abs(relative.dot(contact.normal.perpendicular()))
+        if speed < 20:
+            return
+        work = friction_work(arbiter.total_impulse, relative, contact.normal)
+        piece = first or second
+        pair = (first.id if first else -1, second.id if second else -1)
+        self.friction.observe(self.tick + 1, pair, piece.root, p, work, speed)
 
     def reserve(self, count):
         start = self.roots
