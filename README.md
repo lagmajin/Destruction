@@ -246,7 +246,7 @@ python -m playwright install chromium
 python verify.py --browser --3d
 ```
 
-GitHub Actions では Windows と Linux の単体テスト、Linux のブラウザ検証を実行します。
+GitHub Actions を有効にしたリポジトリでは、Windows と Linux の単体テスト、Linux のブラウザ検証が実行されます。Actions が無効な場合もローカルの `verify.py` で検証できます。
 
 ## 構造物の動的な部材力
 
