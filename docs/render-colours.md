@@ -38,6 +38,8 @@
 - `render` / `chain_movie` / `closeup` の `(107, 58, 30)` / `(201, 208, 216)` / `(234, 255, 255)` → `RIMS` の wood / concrete / glass
 - `render` の `(210, 251, 255)` → `DOMINO.spark`
 
+HTML 側（`lab.html`、`lettering.html`）も `rgb()` 文字列と配列リテラルについて同じ照合を行い、パレットとの重複は無かった。`lettering.html` に残る hex は単体表示用の既定値で、バンドル時は `palette.py` の値で上書きされる。
+
 以上をパレット参照に置き換えた結果、パレットと同値の RGB リテラルは残っていない。hex・RGB のどちらについても、材質の同一性に関わる重複はもう無い。残るローカル色は役割が異なる chrome・演出色なので統合しない。
 
 ## 判別の基準
