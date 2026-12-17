@@ -233,4 +233,11 @@ if __name__ == "__main__":
             page = browser.new_page(viewport={"width": 1300, "height": 860})
             check(page, f"http://127.0.0.1:{args.port}", bundle, Path(tmp))
             print("PASS", bundle or "server")
+        page = browser.new_page()
+        page.route("http://offline.test/", lambda route: route.fulfill(
+            body=Path("replay.html").read_bytes(), content_type="text/html; charset=utf-8"))
+        page.goto("http://offline.test/")
+        assert page.evaluate("offline && document.querySelector('#sphere3dLink').hidden")
+        assert page.evaluate("Array.from(document.querySelectorAll('a[id$=Link]')).every(a=>a.hidden)")
+        page.close()
         browser.close()
