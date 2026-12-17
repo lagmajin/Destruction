@@ -2,7 +2,7 @@ import importlib.util
 import math
 import unittest
 
-from vessel3d import PROFILES, VesselSimulation, vessel_mesh, wave_edges
+from vessel3d import PROFILES, VesselSimulation, seam_faces, vessel_mesh, wave_edges
 
 
 def signed_volume(cell):
@@ -28,6 +28,34 @@ class VesselMeshTests(unittest.TestCase):
         for args in (("unknown", .009), ("cup", 0), ("cup", math.nan)):
             with self.assertRaises(ValueError):
                 vessel_mesh(*args)
+
+    def test_seam_faces_reference_neighboring_cells(self):
+        cells, edges = vessel_mesh()
+        seams = seam_faces(edges)
+        self.assertEqual(len(seams), len(edges))
+        for edge, pair in zip(edges, seams):
+            self.assertEqual(edge, tuple(cell for cell, _ in pair))
+            for cell, face in pair:
+                self.assertLess(face, len(cells[cell].faces))
+        with self.assertRaises(ValueError):
+            seam_faces([(0, 7)])
+
+    @unittest.skipUnless(importlib.util.find_spec("mujoco"), "optional MuJoCo is not installed")
+    def test_impact_direction_and_height(self):
+        for height in (.04, .12, .20):
+            for angle in (0, 90, 180, 270, 360):
+                sim = VesselSimulation(kind="bottle", height=height, azimuth=angle)
+                joint = sim.mj.mj_name2id(sim.model, sim.mj.mjtObj.mjOBJ_JOINT, "balljoint")
+                start = sim.model.jnt_qposadr[joint]
+                velocity = sim.model.jnt_dofadr[joint]
+                x, y, z = sim.data.qpos[start:start + 3]
+                vx, vy = sim.data.qvel[velocity:velocity + 2]
+                self.assertAlmostEqual(z, height)
+                self.assertLess(x * vx + y * vy, 0)
+                self.assertAlmostEqual(math.hypot(vx, vy), 4)
+        for kwargs in ({"height": 0}, {"height": math.nan}, {"azimuth": -1}, {"azimuth": 361}):
+            with self.assertRaises(ValueError):
+                VesselSimulation(**kwargs)
 
     @unittest.skipUnless(importlib.util.find_spec("mujoco"), "optional MuJoCo is not installed")
     def test_contact_and_thickness(self):

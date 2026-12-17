@@ -101,7 +101,21 @@ def wave_edges(cells, edges, root, ratio, reach=.055):
     return sorted(result)
 
 
-def model_xml(cells, edges, material="glass"):
+def seam_faces(edges, sectors=12):
+    """Identify the two polygon faces joined by each mesh bond."""
+    result = []
+    for a, b in edges:
+        row = a // sectors
+        if b == a + sectors:
+            result.append(((a, 1), (b, 0)))
+        elif b == row * sectors + (a + 1) % sectors:
+            result.append(((a, 4 if row == 0 else 5), (b, 2 if row == 0 else 4)))
+        else:
+            raise ValueError("unexpected vessel edge")
+    return result
+
+
+def model_xml(cells, edges, material="glass", ball_position=(.16, .012, .12)):
     if material not in ("glass", "ceramic"):
         raise ValueError("unknown vessel material")
     root = Element("mujoco", model="vessel")
@@ -125,7 +139,7 @@ def model_xml(cells, edges, material="glass"):
         SubElement(body, "freejoint")
         SubElement(body, "geom", name=f"geom{i}", type="mesh", mesh=f"mesh{i}",
                    density="2500" if material == "glass" else "2200", friction=".65 .01 .001")
-    ball = SubElement(world, "body", name="ball", pos=".16 .012 .12")
+    ball = SubElement(world, "body", name="ball", pos=" ".join(map(str, ball_position)))
     SubElement(ball, "freejoint", name="balljoint")
     SubElement(ball, "geom", name="ballgeom", type="sphere", size=".022", mass=".22", friction=".5 .01 .001")
     equality = SubElement(root, "equality")
@@ -136,15 +150,24 @@ def model_xml(cells, edges, material="glass"):
 
 
 class VesselSimulation:
-    def __init__(self, *, kind="cup", material="glass", thickness=.009, speed=4):
+    def __init__(self, *, kind="cup", material="glass", thickness=.009, speed=4,
+                 height=.12, azimuth=10):
         import mujoco as mj
         import numpy as np
 
         if not math.isfinite(speed) or not 0 <= speed <= 8:
             raise ValueError("invalid ball speed")
+        if not math.isfinite(height) or not .04 <= height <= .20:
+            raise ValueError("invalid impact height")
+        if not math.isfinite(azimuth) or not 0 <= azimuth <= 360:
+            raise ValueError("invalid impact azimuth")
         self.mj, self.np = mj, np
         self.cells, self.edges = vessel_mesh(kind, thickness)
-        self.model = mj.MjModel.from_xml_string(model_xml(self.cells, self.edges, material))
+        angle = math.radians(azimuth)
+        direction = (math.cos(angle), math.sin(angle))
+        start_radius = radius(kind, height / .22) + .095
+        ball_position = (start_radius * direction[0], start_radius * direction[1], height)
+        self.model = mj.MjModel.from_xml_string(model_xml(self.cells, self.edges, material, ball_position))
         self.data = mj.MjData(self.model)
         self.thickness = thickness
         self.material = material
@@ -154,7 +177,8 @@ class VesselSimulation:
                       for i in range(len(self.cells))}
         self.ball = mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_GEOM, "ballgeom")
         joint = mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_JOINT, "balljoint")
-        self.data.qvel[self.model.jnt_dofadr[joint]] = -speed
+        start = self.model.jnt_dofadr[joint]
+        self.data.qvel[start:start + 2] = [-speed * direction[0], -speed * direction[1]]
         self.pending, self.broken, self.strikes = {}, set(), []
         self.contact_impulses = {}
         self.quiet = 0
@@ -218,11 +242,12 @@ class VesselSimulation:
         return result
 
 
-def vessel3d_playback(*, kind="cup", material="glass", thickness=9, speed=4):
+def vessel3d_playback(*, kind="cup", material="glass", thickness=9, speed=4, height=120, azimuth=10):
     """Sample 1.6 seconds at 25 fps. Thickness is in millimetres."""
-    if not all(math.isfinite(v) for v in (thickness, speed)):
+    if not all(math.isfinite(v) for v in (thickness, speed, height, azimuth)):
         raise ValueError("parameters must be finite")
-    sim = VesselSimulation(kind=kind, material=material, thickness=thickness / 1000, speed=speed)
+    sim = VesselSimulation(kind=kind, material=material, thickness=thickness / 1000, speed=speed,
+                           height=height / 1000, azimuth=azimuth)
     ball_joint = sim.mj.mj_name2id(sim.model, sim.mj.mjtObj.mjOBJ_JOINT, "balljoint")
     ball_start = sim.model.jnt_qposadr[ball_joint]
     frames = []
@@ -233,7 +258,8 @@ def vessel3d_playback(*, kind="cup", material="glass", thickness=9, speed=4):
         if tick < 3200:
             sim.step()
     return {"fps": 25, "cells": [{"vertices": c.vertices, "faces": c.faces} for c in sim.cells],
-            "edges": sim.edges, "frames": frames,
+            "edges": sim.edges, "seamFaces": seam_faces(sim.edges), "frames": frames,
             "strikes": [(t * .0005, root, round(impulse, 4), round(ratio, 3))
                         for t, root, impulse, ratio in sim.strikes],
-            "params": {"kind": kind, "material": material, "thickness": thickness, "speed": speed}}
+            "params": {"kind": kind, "material": material, "thickness": thickness, "speed": speed,
+                       "height": height, "azimuth": azimuth}}

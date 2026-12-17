@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D中空物体 · Destruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}a,output{color:#bdff72}p,label{color:#aebfce}
+section,aside{background:#151c24;border:1px solid #313941;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0a121e;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}aside,.controls{padding:18px}
+label{display:flex;justify-content:space-between;margin:16px 0 6px}input[type=range]{width:100%;accent-color:#bdff72}
+button,select{background:#25313d;color:#eff5fa;border:1px solid #455362;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit}
+#run{width:100%;margin-top:20px;background:#bdff72;color:#14200d;font-weight:bold}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main><a href="/">← 破砕ラボに戻る</a><h1>3D中空物体</h1>
+<p>球との接触から壁と底の結合が段階的に外れます。ドラッグで視点を回転できます。</p>
+<div class="layout"><section><canvas id="view" width="1000" height="580" aria-label="3D容器の破砕"></canvas>
+<div class="controls"><input type="range" id="seek" min="0" max="40" value="0" aria-label="再生位置">
+<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><button id="reset">視点を戻す</button><output id="time">0.00 s</output><span id="stats"></span></div></div></section>
+<aside><h2>実験条件</h2><label for="kind">容器</label><select id="kind" style="width:100%"><option value="cup">コップ</option><option value="bottle">瓶</option><option value="vase">壺</option></select>
+<label for="material">材質</label><select id="material" style="width:100%"><option value="glass">ガラス</option><option value="ceramic">陶器</option></select>
+<label for="thickness">肉厚 <output id="thicknessOut"></output></label><input id="thickness" type="range" min="4" max="20" value="9">
+<label for="speed">球の速度 <output id="speedOut"></output></label><input id="speed" type="range" min="0" max="8" step="0.5" value="4">
+<label for="height">衝突高さ <output id="heightOut"></output></label><input id="height" type="range" min="40" max="200" step="5" value="120">
+<label for="azimuth">衝突方向 <output id="azimuthOut"></output></label><input id="azimuth" type="range" min="0" max="360" step="5" value="10">
+<label for="zoom">拡大 <output id="zoomOut"></output></label><input id="zoom" type="range" min="50" max="180" value="100">
+<button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+let data=null,index=0,playing=false,last=0,yaw=.55,elevation=.48,drag=null;
+const fields=['kind','material','thickness','speed','height','azimuth'];
+function labels(){$('thicknessOut').value=$('thickness').value+' mm';$('speedOut').value=$('speed').value+' m/s';$('heightOut').value=$('height').value+' mm';$('azimuthOut').value=$('azimuth').value+'°';$('zoomOut').value=$('zoom').value+'%';}
+for(const id of ['thickness','speed','height','azimuth'])$(id).oninput=labels;
+$('zoom').oninput=()=>{labels();draw();};labels();
+function rotate(q,p){const [w,x,y,z]=q,[a,b,c]=p;
+ const tx=2*(y*c-z*b),ty=2*(z*a-x*c),tz=2*(x*b-y*a);
+ return [a+w*tx+y*tz-z*ty,b+w*ty+z*tx-x*tz,c+w*tz+x*ty-y*tx];}
+function camera(p){const [x,y,z]=p,c=Math.cos(yaw),s=Math.sin(yaw),ce=Math.cos(elevation),se=Math.sin(elevation);
+ const u=c*x-s*y,h=s*x+c*y;return [u,ce*(z-.09)-se*h,se*(z-.09)+ce*h];}
+function draw(){if(!data)return;const f=data.frames[index],scale=2100*Number($('zoom').value)/100;
+ const screen=p=>[500+p[0]*scale,290-p[1]*scale];
+ ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);
+ ctx.strokeStyle='#233444';ctx.lineWidth=1;
+ for(let i=-8;i<=8;i++)for(const line of [[[i*.05,-.4,0],[i*.05,.4,0]],[[-.4,i*.05,0],[.4,i*.05,0]]]){
+  ctx.beginPath();ctx.moveTo(...screen(camera(line[0])));ctx.lineTo(...screen(camera(line[1])));ctx.stroke();}
+ const brokenFaces=new Set();for(const e of f.broken){for(const [cell,face] of data.seamFaces[e])brokenFaces.add(cell+':'+face);}
+ const faces=[];
+ for(let i=0;i<data.cells.length;i++){
+  const pose=f.poses[i],pos=pose.slice(0,3),q=pose.slice(3);
+  const vertices=data.cells[i].vertices.map(v=>{const r=rotate(q,v);return camera(r.map((n,k)=>n+pos[k]));});
+  for(const [faceIndex,face] of data.cells[i].faces.entries()){const vs=face.map(j=>vertices[j]),a=vs[0],b=vs[1],c=vs[2];
+   const u=b.map((v,k)=>v-a[k]),v=c.map((n,k)=>n-a[k]);
+   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n);
+   if(!len || n[2]<=0)continue;
+   const light=Math.max(0,(-.35*n[0]+.5*n[1]+.78*n[2])/len);
+   faces.push({depth:vs.reduce((s,p)=>s+p[2],0)/vs.length,points:vs.map(screen),light,broken:brokenFaces.has(i+':'+faceIndex),id:i});
+  }
+ }
+ const ball=camera(f.ball);faces.push({depth:ball[2],ball:screen(ball)});faces.sort((a,b)=>a.depth-b.depth);
+ for(const face of faces){if(face.ball){const [x,y]=face.ball,r=.022*scale,g=ctx.createRadialGradient(x-r*.3,y-r*.4,1,x,y,r);
+   g.addColorStop(0,'#ffe6ac');g.addColorStop(1,'#c63523');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();continue;}
+  const base=data.params.material==='glass'?[80,165,190]:[184,133,87],shade=.45+.55*face.light+(face.id%5)*.012;
+  ctx.fillStyle=face.broken?'#b9a17e':`rgb(${base.map(v=>Math.round(v*shade)).join(',')})`;ctx.beginPath();ctx.moveTo(...face.points[0]);
+  for(const p of face.points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=face.broken?'#e9b982':'rgba(180,226,237,.24)';ctx.lineWidth=face.broken ? .85 : .55;ctx.stroke();
+ }
+ $('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';$('stats').textContent='破断結合 '+f.broken.length+' / '+data.edges.length;
+}
+function stop(){playing=false;$('play').textContent='再生';}
+async function run(){stop();$('run').disabled=true;$('status').textContent='3D計算中…';try{
+ const q=new URLSearchParams(fields.map(id=>[id,$(id).value]));const r=await fetch('/api/vessel3d?'+q);
+ if(r.status===503)throw Error('requirements-3d.txt をインストールしてください');if(!r.ok)throw Error('計算に失敗しました');
+ data=await r.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';
+ }catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}}
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
+canvas.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.009;elevation=Math.max(-1.1,Math.min(1.4,elevation+(e.clientY-drag[1])*.009));drag=[e.clientX,e.clientY];draw();};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+canvas.onwheel=e=>{e.preventDefault();$('zoom').value=Math.max(50,Math.min(180,+$('zoom').value-Math.sign(e.deltaY)*10));labels();draw();};
+$('reset').onclick=()=>{yaw=.55;elevation=.48;$('zoom').value=100;labels();draw();};
+$('run').onclick=run;$('seek').oninput=()=>{stop();index=+$('seek').value;draw();};
+$('prev').onclick=()=>{stop();index=Math.max(0,index-1);draw();};$('next').onclick=()=>{stop();index=Math.min(data?data.frames.length-1:0,index+1);draw();};
+$('play').onclick=()=>{if(!data)return;if(playing){stop();return;}if(index===data.frames.length-1)index=0;playing=true;last=performance.now();$('play').textContent='停止';};
+function animate(now){if(playing&&data){const n=Math.floor((now-last)*data.fps/1000);if(n>0){index=Math.min(data.frames.length-1,index+n);last+=n*1000/data.fps;draw();if(index===data.frames.length-1)stop();}}requestAnimationFrame(animate);}
+requestAnimationFrame(animate);run();
+</script></html>

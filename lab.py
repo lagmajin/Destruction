@@ -34,6 +34,7 @@ from palette import (
 )
 from playback import SecondaryTracks, flatten_fields, pose
 from structure import structure_playback
+from vessel3d import vessel3d_playback
 
 ROOT = Path(__file__).parent
 
@@ -324,6 +325,24 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/structure":
             data = (ROOT / "structure.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/vessel3d":
+            data = (ROOT / "vessel3d.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/vessel3d":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
+                if params.keys() - {"kind", "material", "thickness", "speed", "height", "azimuth"}:
+                    raise ValueError("unknown vessel parameter")
+                data = json.dumps(vessel3d_playback(**{k: v if k in ("kind", "material") else float(v)
+                                                     for k, v in params.items()}),
+                                  separators=(",", ":"), allow_nan=False).encode()
+            except ModuleNotFoundError as error:
+                self.send_error(503, "Install requirements-3d.txt to enable the 3D experiment")
+                return
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/structure":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
