@@ -50,3 +50,11 @@ class SphereTests(unittest.TestCase):
         expected = RADIUS + 1.5 - 2*t - .5*9.81*t*(t + dt)
         self.assertAlmostEqual(frame["poses"][0][2], expected, delta=3e-5)
         self.assertFalse(frame["broken"])
+
+    @unittest.skipUnless(importlib.util.find_spec("mujoco"), "optional MuJoCo is not installed")
+    def test_refined_drop(self):
+        data = sphere3d_playback(level=1, height=1.5, speed=2, toughness=.5)
+        self.assertEqual(len(data["cells"]), 81)
+        self.assertEqual(len(data["frames"]), 41)
+        self.assertGreater(data["frames"][-1]["groups"], 1)
+        self.assertTrue(all(math.isfinite(v) for f in data["frames"] for p in f["poses"] for v in p))
