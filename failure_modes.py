@@ -85,10 +85,14 @@ def compression(*, strain=.22, strength=1, confinement=False, seed=7, material="
                        "material": material}}
 
 
-def torsion(*, turns=1.5, strength=1, material="brittle"):
-    if not (.1 <= turns <= 3 and .5 <= strength <= 2 and material in ("brittle", "ductile")):
+def torsion(*, turns=1.5, strength=1, material="brittle", waist=1):
+    if not (.1 <= turns <= 3 and .5 <= strength <= 2 and material in ("brittle", "ductile")
+            and .5 <= waist <= 1):
         raise ValueError("invalid torsion parameters")
     count, dt, stiffness = 25, .001, 1200.
+    radii = [1-(1-waist)*math.exp(-((i-12)/3)**2) for i in range(count)]
+    radii_links = [(a+b)/2 for a, b in zip(radii, radii[1:])]
+    stiffness_links = [stiffness*r**4 for r in radii_links]
     angles, velocity = [0.]*count, [0.]*count
     broken, frames, events = set(), [], []
     plastic = [0.]*(count-1)
@@ -98,9 +102,9 @@ def torsion(*, turns=1.5, strength=1, material="brittle"):
         if tick % 32 == 0:
             frames.append({"angles": [round(a, 4) for a in angles], "broken": sorted(broken),
                            "plastic": [round(p, 4) for p in plastic],
-                           "shear": [round(abs(angles[i+1]-angles[i]-rest[i]), 4)
+                           "shear": [round(radii_links[i]*abs(angles[i+1]-angles[i]-rest[i]), 4)
                                      if i not in broken else 0 for i in range(count-1)],
-                           "torque": round(max((abs(stiffness*(angles[i+1]-angles[i]-rest[i]))
+                           "torque": round(max((abs(stiffness_links[i]*(angles[i+1]-angles[i]-rest[i]))
                                                 for i in range(count-1) if i not in broken), default=0), 2)})
         if tick == 1600:
             break
@@ -109,19 +113,20 @@ def torsion(*, turns=1.5, strength=1, material="brittle"):
             if i in broken:
                 continue
             delta = angles[i+1]-angles[i]-rest[i]
-            if material == "ductile" and abs(delta) > .12*strength:
-                change = math.copysign(abs(delta)-.12*strength, delta)
+            radius = radii_links[i]
+            if material == "ductile" and radius*abs(delta) > .12*strength:
+                change = math.copysign(abs(delta)-.12*strength/radius, delta)
                 rest[i] += change
-                plastic[i] += abs(change)
+                plastic[i] += radius*abs(change)
                 delta -= change
-            torque = stiffness*delta + 2*(velocity[i+1]-velocity[i])
+            torque = stiffness_links[i]*delta + 2*radius**4*(velocity[i+1]-velocity[i])
             limit = (.16 if material == "brittle" else .30)*strength
             if i == 12:
                 limit *= .5
             if i < 2 or i >= count-3:
                 limit *= 2
             tear = .22*strength*(.5 if i == 12 else 2 if i < 2 or i >= count-3 else 1)
-            if abs(delta) >= limit or plastic[i] >= tear:
+            if radius*abs(delta) >= limit or plastic[i] >= tear:
                 broken.add(i)
                 events.append((round(t, 3), i))
                 continue
@@ -134,8 +139,8 @@ def torsion(*, turns=1.5, strength=1, material="brittle"):
         target = turns*math.tau*u*u*(3-2*u)
         velocity[-1] = (target-angles[-1])/dt
         angles[-1] = target
-    return {"mode": "torsion", "frames": frames, "fps": 31.25, "events": events,
-            "params": {"turns": turns, "strength": strength, "material": material}}
+    return {"mode": "torsion", "frames": frames, "fps": 31.25, "events": events, "radii": radii,
+            "params": {"turns": turns, "strength": strength, "material": material, "waist": waist}}
 
 
 def diffuse_temperature(temp, edges, broken, diffusivity):

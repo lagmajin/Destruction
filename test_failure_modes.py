@@ -32,6 +32,15 @@ class FailureModeTests(unittest.TestCase):
             self.assertGreater(max(f["load"] for f in data["frames"]), 0)
             self.assertTrue(all(f["load"] >= 0 for f in data["frames"]))
 
+    def test_torsion_radius_profile(self):
+        straight, narrowed = torsion(), torsion(waist=.55)
+        self.assertEqual(straight["radii"], [1.] * 25)
+        self.assertAlmostEqual(narrowed["radii"][12], .55)
+        self.assertAlmostEqual(narrowed["radii"][0], narrowed["radii"][-1])
+        self.assertNotEqual(straight["events"], narrowed["events"])
+        with self.assertRaises(ValueError):
+            torsion(waist=0)
+
     def test_thermal_gradient_and_arrest(self):
         slow, fast = thermal(rate=.2), thermal(rate=3)
         self.assertGreater(len(fast["frames"][-1]["broken"]), len(slow["frames"][-1]["broken"]))
