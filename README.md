@@ -1,5 +1,7 @@
 # Destruction 2D
 
+[Research roadmap](docs/roadmap.md)
+
 球が板に衝突したあと、どこまで亀裂が伸び、どの破片が外れ、次の板にどう衝撃が伝わるかを試す小さな実験アプリです。計算は Python と Pymunk、再生はブラウザの Canvas で行います。
 
 ## まず動かす

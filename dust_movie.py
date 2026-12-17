@@ -42,7 +42,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         page = browser.new_page()
-        page.set_content(Path("replay.html").read_text())
+        page.set_content(Path("replay.html").read_text(encoding="utf-8"))
         page.wait_for_function("data && particles.length")
         command = [
             "ffmpeg",

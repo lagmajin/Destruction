@@ -226,12 +226,12 @@ def simulate(params, stride=8):
 
 def page(presets):
     materials = {name: list(style) for name, style in MATERIAL_STYLES.items()}
-    lettering = (ROOT / "lettering.html").read_text().replace(
+    lettering = (ROOT / "lettering.html").read_text(encoding="utf-8").replace(
         "/*LETTERING*/{}", json.dumps(LETTERING, separators=(",", ":"))
     )
     return (
         (ROOT / "lab.html")
-        .read_text()
+        .read_text(encoding="utf-8")
         .replace("<!--TYPEFX-->", html.escape(lettering))
         .replace("/*PRESETS*/[]", json.dumps(presets, separators=(",", ":")))
         .replace(
@@ -323,6 +323,6 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
     if args.bundle:
-        args.bundle.write_text(page(list(bundle())))
+        args.bundle.write_text(page(list(bundle())), encoding="utf-8")
     else:
         HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

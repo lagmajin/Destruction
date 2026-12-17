@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 def check(page, folder):
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
-    page.set_content(Path("replay.html").read_text())
+    page.set_content(Path("replay.html").read_text(encoding="utf-8"))
     page.click("#typeTab")
     view = page.frame_locator("#typeFrame")
     view.locator("#word").fill("時空 O")

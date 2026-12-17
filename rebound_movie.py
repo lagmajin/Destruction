@@ -11,7 +11,7 @@ from palette import BACKGROUND
 
 
 def frames(page):
-    page.set_content(Path("replay.html").read_text())
+    page.set_content(Path("replay.html").read_text(encoding="utf-8"))
     page.wait_for_function("data && particles.length")
     page.evaluate("""async ()=>{
       play(false);

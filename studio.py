@@ -10,7 +10,7 @@ from mathutils import Vector
 from palette import STUDIO_PROPS, studio_materials
 
 args = sys.argv[sys.argv.index("--") + 1 :]
-data = json.loads(Path(args[0]).read_text())
+data = json.loads(Path(args[0]).read_text(encoding="utf-8"))
 out = Path(args[1]).resolve()
 out.mkdir(exist_ok=True, parents=True)
 b.ops.wm.read_factory_settings(use_empty=True)

@@ -13,7 +13,7 @@ def check(page, url, bundle, folder):
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
     if bundle:
-        page.set_content(bundle.read_text())
+        page.set_content(bundle.read_text(encoding="utf-8"))
     else:
         page.goto(url)
     page.wait_for_function("data && data.events.length>0")
@@ -67,7 +67,7 @@ def check(page, url, bundle, folder):
         page.click("#save")
     target = folder / "run.json"
     download.value.save_as(target)
-    assert json.loads(target.read_text())["params"]["material"] == "wood"
+    assert json.loads(target.read_text(encoding="utf-8"))["params"]["material"] == "wood"
     page.click('[data-m="glass"]')
     page.locator("#drops").press("End")
     if not bundle:

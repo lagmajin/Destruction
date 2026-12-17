@@ -160,19 +160,19 @@ class FractureTests(unittest.TestCase):
         self.assertEqual(sphere().size, (98, 98))
         # The ball crack colours are shared, not repeated as literals.
         for value in ("#471d1b", "#752c20", "#ffb35c", "#54231e"):
-            self.assertNotIn(value, Path("lab.html").read_text())
-            self.assertNotIn(value, Path("ball_damage.py").read_text())
+            self.assertNotIn(value, Path("lab.html").read_text(encoding="utf-8"))
+            self.assertNotIn(value, Path("ball_damage.py").read_text(encoding="utf-8"))
         self.assertEqual(
             {k for k in BALL if k.startswith("crack_")},
             {"crack_halo", "crack_dark", "crack_branch", "crack_bright"},
         )
         # render.py samples the ramp; the browser receives the same stops.
-        self.assertIn("ball_color(", Path("render.py").read_text())
+        self.assertIn("ball_color(", Path("render.py").read_text(encoding="utf-8"))
         self.assertIn(json.dumps(BALL, separators=(",", ":")), page([]))
         # Rim and ghost are not repeated as literals in the renderers.
         for name in ("render.py", "chain_movie.py", "bend_movie.py", "closeup.py"):
-            self.assertNotIn("(255, 128, 67)", Path(name).read_text())
-        self.assertNotIn("#ffe9c2", Path("lab.html").read_text())
+            self.assertNotIn("(255, 128, 67)", Path(name).read_text(encoding="utf-8"))
+        self.assertNotIn("#ffe9c2", Path("lab.html").read_text(encoding="utf-8"))
 
     def test_lettering_palette(self):
         import html
@@ -186,7 +186,7 @@ class FractureTests(unittest.TestCase):
         self.assertIn(
             html.escape(json.dumps(LETTERING, separators=(",", ":"))), document
         )
-        source = Path("lettering.html").read_text()
+        source = Path("lettering.html").read_text(encoding="utf-8")
         self.assertIn("inkStyle.glow", source)
         self.assertIn("inkStyle.spark", source)
 
@@ -209,7 +209,7 @@ class FractureTests(unittest.TestCase):
             self.assertEqual(len(value), 3)
             self.assertTrue(all(0 <= v <= 1 for v in value))
         # studio.py reads every prop from the palette (bpy is not importable).
-        source = Path("studio.py").read_text()
+        source = Path("studio.py").read_text(encoding="utf-8")
         for name in STUDIO_PROPS:
             self.assertIn(f'STUDIO_PROPS["{name}"]', source)
 
@@ -244,22 +244,22 @@ class FractureTests(unittest.TestCase):
         for table in (DUST, DOMINO, EFFECTS, FLASH, RIMS, SPARK_BASES, SPARK_ACCENTS):
             self.assertIn(json.dumps(table, separators=(",", ":")), html)
         for name in ("render.py", "lab.html"):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             for value in EFFECTS.values():
                 self.assertNotIn(value, source)
         from palette import SPLIT_LABELS
 
         for name in ("render.py", "lab.html", "compare_movie.py"):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             for value in SPLIT_LABELS.values():
                 self.assertNotIn(value, source)
         self.assertIn(BACKGROUND, html)
         for name in ("render.py", "bend_movie.py", "lab.html"):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             for value in FLASH.values():
                 self.assertNotIn(value, source)
         for name in ("compare_movie.py", "rebound_movie.py"):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             self.assertIn("SCENE_INK", source)
             self.assertNotIn("#09111c", source)
         for name in (
@@ -269,12 +269,12 @@ class FractureTests(unittest.TestCase):
             "closeup.py",
             "secondary_movie.py",
         ):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             for value in ("#0a1220", "#0a121e", "#09121e"):
                 self.assertNotIn(value, source)
         # Rim colours are no longer repeated in the renderers.
         for name in ("render.py", "chain_movie.py", "secondary_movie.py", "closeup.py"):
-            source = Path(name).read_text()
+            source = Path(name).read_text(encoding="utf-8")
             for value in RIMS.values():
                 self.assertNotIn(f'"{value}"', source)
 
