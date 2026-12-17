@@ -158,6 +158,14 @@ class FractureTests(unittest.TestCase):
         self.assertEqual(BALL["ghost"], (255, 128, 67))
         self.assertEqual(BALL_RINGS, 49)
         self.assertEqual(sphere().size, (98, 98))
+        # The ball crack colours are shared, not repeated as literals.
+        for value in ("#471d1b", "#752c20", "#ffb35c", "#54231e"):
+            self.assertNotIn(value, Path("lab.html").read_text())
+            self.assertNotIn(value, Path("ball_damage.py").read_text())
+        self.assertEqual(
+            {k for k in BALL if k.startswith("crack_")},
+            {"crack_halo", "crack_dark", "crack_branch", "crack_bright"},
+        )
         # render.py samples the ramp; the browser receives the same stops.
         self.assertIn("ball_color(", Path("render.py").read_text())
         self.assertIn(json.dumps(BALL, separators=(",", ":")), page([]))

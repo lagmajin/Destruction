@@ -107,6 +107,10 @@ BALL = {
     "stops": ((0.0, "#ffe6ac"), (0.56, "#ff8043"), (1.0, "#c63523")),
     "rim": "#ffe9c2",
     "ghost": (255, 128, 67),
+    "crack_halo": "#ffb35c",
+    "crack_dark": "#471d1b",
+    "crack_branch": "#752c20",
+    "crack_bright": "#ffcc83",
 }
 BALL_RINGS = 49
 

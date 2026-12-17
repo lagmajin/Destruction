@@ -3,6 +3,8 @@
 import math
 import random
 
+from palette import BALL
+
 
 class BallDamage:
     def __init__(self):
@@ -99,11 +101,11 @@ class BallDamage:
                 )
                 draw.line(
                     [(x + p.real + scale, y + p.imag) for p in pts],
-                    "#ffcc83",
+                    BALL["crack_bright"],
                     max(1, round(scale * (0.7 + 0.8 * heat))),
                 )
                 draw.line(
                     [(x + p.real, y + p.imag) for p in pts],
-                    "#54231e",
+                    BALL["crack_dark"],
                     max(1, round(scale * (1 if i else 1.65) * (0.75 + 0.7 * heat))),
                 )

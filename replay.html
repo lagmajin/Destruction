@@ -772,7 +772,7 @@ const presets=[{"params":{"material":"glass","x":640,"mass":12,"velocity":0,"see
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
 const materials={"elastic":["弾性","#68c3e3","#7fe6fc"],"plastic":["塑性","#a5ca71","#c0f980"],"glass":["ガラス","#38bbdb","#adf6ff"],"wood":["木材","#b4743c","#ffd294"],"concrete":["コンクリート","#8995a3","#d5dce3"]};
 const dominoStyle={"dark":"#bafa78","light":"#def4d1","stripe":"#35734b"};
-const ballStyle={"stops":[[0.0,"#ffe6ac"],[0.56,"#ff8043"],[1.0,"#c63523"]],"rim":"#ffe9c2","ghost":[255,128,67]};
+const ballStyle={"stops":[[0.0,"#ffe6ac"],[0.56,"#ff8043"],[1.0,"#c63523"]],"rim":"#ffe9c2","ghost":[255,128,67],"crack_halo":"#ffb35c","crack_dark":"#471d1b","crack_branch":"#752c20","crack_bright":"#ffcc83"};
 const rims={"wood":"#6b3a1e","grain":"#92502c","concrete":"#c9d0d8","glass":"#eaffff","glass_dark":"#1c3a4a"};
 const flashColours={"hit":"#ffd18a","return":"#ffb46b"};
 const sceneInk='#0a121e';
@@ -1377,11 +1377,11 @@ function drawBallCracks(run,x,y,w){
         path.lineTo(u+t*(line[j][0]-u),v+t*(line[j][1]-v));
       }
       // Warm halo under the core so the crack reads as a glowing fracture.
-      ctx.save();ctx.globalAlpha=.18+.32*heat;ctx.strokeStyle='#ffb35c';
+      ctx.save();ctx.globalAlpha=.18+.32*heat;ctx.strokeStyle=ballStyle.crackHalo;
       ctx.lineWidth=(i?.8:1.35)*3.2*(0.7+0.9*heat);ctx.stroke(path);ctx.restore();
       ctx.save();ctx.translate(.85,.25);
       ctx.strokeStyle='#ffd391';ctx.lineWidth=(i?.8:1.35)*(0.7+0.8*heat);ctx.stroke(path);ctx.restore();
-      ctx.strokeStyle=i?'#752c20':'#471d1b';
+      ctx.strokeStyle=i?ballStyle.crackBranch:ballStyle.crackDark;
       ctx.lineWidth=(i?1.05:1.85)*(0.75+0.7*heat);ctx.stroke(path);
     });
   }

@@ -725,11 +725,11 @@ function drawBallCracks(run,x,y,w){
         path.lineTo(u+t*(line[j][0]-u),v+t*(line[j][1]-v));
       }
       // Warm halo under the core so the crack reads as a glowing fracture.
-      ctx.save();ctx.globalAlpha=.18+.32*heat;ctx.strokeStyle='#ffb35c';
+      ctx.save();ctx.globalAlpha=.18+.32*heat;ctx.strokeStyle=ballStyle.crackHalo;
       ctx.lineWidth=(i?.8:1.35)*3.2*(0.7+0.9*heat);ctx.stroke(path);ctx.restore();
       ctx.save();ctx.translate(.85,.25);
       ctx.strokeStyle='#ffd391';ctx.lineWidth=(i?.8:1.35)*(0.7+0.8*heat);ctx.stroke(path);ctx.restore();
-      ctx.strokeStyle=i?'#752c20':'#471d1b';
+      ctx.strokeStyle=i?ballStyle.crackBranch:ballStyle.crackDark;
       ctx.lineWidth=(i?1.05:1.85)*(0.75+0.7*heat);ctx.stroke(path);
     });
   }
