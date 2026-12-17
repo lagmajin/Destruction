@@ -31,3 +31,13 @@ class CrackNetworkTests(unittest.TestCase):
         self.assertGreater(len(result["junctions"]), 0)
         self.assertGreaterEqual(result["components"], 1)
         self.assertTrue(all(t <= sim.tick for t, *_ in result["joins"]))
+
+    def test_seams_grow_away_from_impact(self):
+        panel = Impact().panel
+        for x in (320, 640, 940):
+            cracks = panel.cracks(x, 1.4, 0, 480)
+            self.assertTrue(cracks)
+            distance = lambda p: (p[0] - x) ** 2 + (p[1] - 306) ** 2
+            for start, end, a, b, *_ in cracks:
+                self.assertLessEqual(distance(a), distance(b))
+                self.assertGreater(end, start)

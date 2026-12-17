@@ -295,4 +295,12 @@ class Panel:
             start, end = sorted((arrival(j), arrival(best)))
             if end > start:
                 out.append((start, end, *key, j, best))
-        return sorted(out)
+        # Grow each visible seam from its endpoint nearest the impact. The
+        # canonical shared-edge order is spatial, independent of wave travel.
+        origin = V(x, 306)
+        oriented = []
+        for start, end, a, b, i, j in sorted(out):
+            if V(*a).get_distance_squared(origin) > V(*b).get_distance_squared(origin):
+                a, b = b, a
+            oriented.append((start, end, a, b, i, j))
+        return oriented
