@@ -40,3 +40,13 @@ class SphereTests(unittest.TestCase):
         for kwargs in ({"height": 0}, {"speed": math.nan}, {"material": "unknown"}):
             with self.assertRaises(ValueError):
                 sphere3d_playback(**kwargs)
+
+    @unittest.skipUnless(importlib.util.find_spec("mujoco"), "optional MuJoCo is not installed")
+    def test_free_fall_before_contact(self):
+        data = sphere3d_playback(height=1.5, speed=2)
+        frame = data["frames"][5]
+        t, dt = 5 / data["fps"], .0005
+        # MuJoCo's Euler position update includes one additional half step.
+        expected = RADIUS + 1.5 - 2*t - .5*9.81*t*(t + dt)
+        self.assertAlmostEqual(frame["poses"][0][2], expected, delta=3e-5)
+        self.assertFalse(frame["broken"])
