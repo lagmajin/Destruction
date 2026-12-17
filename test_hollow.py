@@ -1,7 +1,8 @@
 import math
 import unittest
 
-from hollow import Ring
+from hollow import HollowSimulation, Ring
+from pymunk import Vec2d as V
 
 
 class RingTests(unittest.TestCase):
@@ -34,3 +35,40 @@ class RingTests(unittest.TestCase):
         self.assertFalse(Ring().wave(0, 0))
         with self.assertRaises(ValueError):
             Ring().wave(math.nan, 2)
+
+    def test_splits_conserve_mass_and_momentum(self):
+        sim = HollowSimulation(floor=None, gravity=0, impulse=2)
+
+        def totals():
+            bodies = set(sim.bodies.values())
+            mass = sum(b.mass for b in bodies)
+            momentum = sum((b.velocity * b.mass for b in bodies), V(0, 0))
+            angular = sum(b.moment * b.angular_velocity + b.position.cross(b.velocity * b.mass)
+                          for b in bodies)
+            return mass, momentum, angular
+
+        mass, momentum, angular = totals()
+        # Isolate splitting from the solver's collision position corrections.
+        for tick in range(1, 61):
+            sim.tick = tick
+            sim._fail()
+        new_mass, new_momentum, new_angular = totals()
+        self.assertGreater(len(sim.groups), 1)
+        self.assertAlmostEqual(new_mass / mass, 1, places=10)
+        self.assertLess((new_momentum - momentum).length / momentum.length, 1e-9)
+        self.assertAlmostEqual(new_angular / (mass * 100), angular / (mass * 100), places=8)
+
+    def test_free_motion_keeps_momentum(self):
+        sim = HollowSimulation(floor=None, gravity=0, impulse=2)
+        momentum = lambda: sum((b.velocity * b.mass for b in set(sim.bodies.values())), V(0, 0))
+        initial = momentum()
+        for _ in range(60):
+            sim.step()
+        self.assertLess((momentum() - initial).length / initial.length, 1e-9)
+
+    def test_thick_ring_stays_connected(self):
+        sim = HollowSimulation(Ring(thickness=24), impulse=2, floor=None, gravity=0)
+        for _ in range(100):
+            sim.step()
+        self.assertFalse(sim.broken)
+        self.assertEqual(len(sim.groups), 1)
