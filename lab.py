@@ -16,6 +16,7 @@ from composite import composite_playback
 from crack_network import crack_junctions
 from domino import Domino
 from ductile import ductile_playback
+from dynamic_structure import dynamic_structure_playback
 from fracture import MATERIALS
 from hollow import hollow_playback
 from impact import HZ, Impact
@@ -392,11 +393,15 @@ class Handler(BaseHTTPRequestHandler):
             mime = "model/gltf-binary" if url.path.endswith(".glb") else "application/json"
         elif url.path == "/api/structure":
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
-                if params.keys() - {"kind", "loss", "strength", "load_scale"}:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=5))
+                if params.keys() - {"kind", "loss", "strength", "load_scale", "mode"}:
                     raise ValueError("unknown structure parameter")
-                data = json.dumps(structure_playback(**{k: v if k in ("kind", "loss") else float(v)
-                                                        for k, v in params.items()}),
+                mode = params.pop("mode", "staged")
+                if mode not in ("staged", "dynamic"):
+                    raise ValueError("unknown structure mode")
+                playback = dynamic_structure_playback if mode == "dynamic" else structure_playback
+                data = json.dumps(playback(**{k: v if k in ("kind", "loss") else float(v)
+                                              for k, v in params.items()}),
                                   separators=(",", ":"), allow_nan=False).encode()
             except ValueError as error:
                 self.send_error(400, str(error))

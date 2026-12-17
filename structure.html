@@ -19,21 +19,22 @@ button,select{background:#25313d;color:#eff5fa;border:1px solid #455362;border-r
 <div class="controls"><input type="range" id="seek" min="0" max="60" value="0" aria-label="再生位置">
 <div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time">0.00 s</output><span id="stats"></span></div></div></section>
 <aside><h2>実験条件</h2><label for="kind">構造物</label><select id="kind" style="width:100%"><option value="building">建物</option><option value="bridge">橋</option><option value="wall">壁</option></select>
+<label for="mode">計算方法</label><select id="mode" style="width:100%"><option value="staged">段階的な荷重再計算</option><option value="dynamic">動的な部材力</option></select>
 <label for="loss">初期破損</label><select id="loss" style="width:100%"><option value="member">部材を解除</option><option value="support">支持を解除</option></select>
 <label for="strength">耐力倍率 <output id="strengthOut"></output></label><input id="strength" type="range" min="0.2" max="3" step="0.01" value="0.52">
 <label for="load_scale">荷重倍率 <output id="load_scaleOut"></output></label><input id="load_scale" type="range" min="0.2" max="3" step="0.1" value="1">
 <button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
 <script>
-const $=id=>document.getElementById(id),ctx=$('view').getContext('2d'),fields=['kind','loss','strength','load_scale'];
+const $=id=>document.getElementById(id),ctx=$('view').getContext('2d'),fields=['kind','loss','strength','load_scale','mode'];
 let data=null,index=0,playing=false,last=0;
 function labels(){for(const id of ['strength','load_scale'])$(id+'Out').value=$(id).value;}
 for(const id of ['strength','load_scale'])$(id).oninput=labels;
 $('kind').onchange=()=>{$('strength').value=$('kind').value==='bridge'?.67:.52;labels();};labels();
-function draw(){if(!data)return;const f=data.frames[index],stage=data.stages[f.stage],scale=1.5;
+function draw(){if(!data)return;const f=data.frames[index],stage=data.stages[f.stage],scale=data.params.mode==='dynamic'?1.15:1.5;
  ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);ctx.save();ctx.translate(500,425);ctx.scale(scale,scale);
  ctx.strokeStyle='#344454';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-330,data.floor);ctx.lineTo(330,data.floor);ctx.stroke();
  for(const i of data.supports){if(stage.released.includes(i))continue;const [x,y]=data.frames[0].nodes[i];ctx.fillStyle='#53667b';ctx.beginPath();ctx.moveTo(x,y+1);ctx.lineTo(x-9,y+13);ctx.lineTo(x+9,y+13);ctx.fill();}
- let ratios=stage.ratios;if(!ratios.length){for(let j=f.stage-1;j>=0;j--)if(data.stages[j].ratios.length){ratios=data.stages[j].ratios;break;}}
+ let ratios=f.ratios||stage.ratios;if(!ratios.length){for(let j=f.stage-1;j>=0;j--)if(data.stages[j].ratios.length){ratios=data.stages[j].ratios;break;}}
  const removed=new Set(stage.removed);
  for(let i=0;i<data.members.length;i++){if(removed.has(i))continue;const [a,b,kind]=data.members[i],p=f.nodes[a],q=f.nodes[b],r=Math.min(1,ratios[i]||0);
   ctx.strokeStyle=`hsl(${200-195*r} 75% ${55+8*r}%)`;ctx.lineWidth=kind==='brace'?2.2:4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();}

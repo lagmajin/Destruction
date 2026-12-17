@@ -22,6 +22,11 @@ def check(browser, base):
     page.click("#play")
     page.wait_for_function("index>0 && index<60")
     page.click("#play")
+    page.select_option("#mode", "dynamic")
+    page.click("#run")
+    page.wait_for_function("data.params.mode==='dynamic' && !$('run').disabled", timeout=60000)
+    assert page.evaluate("data.frames.length===91 && data.events.length>0")
+    page.locator("#seek").fill("90")
     assert not errors, errors
     page.close()
 
