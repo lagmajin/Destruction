@@ -93,6 +93,10 @@ class Front:
     Unlike :meth:`Panel.wave`, which solves the whole field at once, the
     front keeps its state so detached cells can block it while it moves.
     Arrival times are in ticks at the material's wave speed.
+
+    Retired from the main pipeline: :class:`Impact` uses
+    :meth:`Panel.wave`, so this class is only exercised by its test. It is
+    kept as an experimental solver for stateful, blocked fronts.
     """
 
     def __init__(self, panel, root, amplitude, tick=0):
