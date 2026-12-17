@@ -53,7 +53,7 @@ def base(index, title):
 def burst(d, x, y, age, floor, material="glass"):
     if age < 0 or age > 0.53:
         return
-    tint = ImageColor.getrgb(MATERIAL_EDGE.get(material, "#adf6ff"))
+    tint = ImageColor.getrgb(MATERIAL_EDGE.get(material, MATERIALS["glass"][2]))
     rng = random.Random(11)
     for _ in range(64):
         angle = rng.uniform(math.pi, 2 * math.pi) if floor else rng.random() * math.tau
@@ -220,7 +220,7 @@ def split_rings(d, sim, t, ox=160, oy=116):
             material = sim.secondary.children[offset].material
         color = mix(
             ImageColor.getrgb(BG),
-            ImageColor.getrgb(MATERIAL_EDGE.get(material, "#adf6ff")),
+            ImageColor.getrgb(MATERIAL_EDGE.get(material, MATERIALS["glass"][2])),
             1 - age / 32,
         )
         box = (ox + x - r, oy + y - r, ox + x + r, oy + y + r)

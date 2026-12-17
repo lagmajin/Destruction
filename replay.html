@@ -1427,7 +1427,7 @@ function draw(){
       ctx.fillRect(-7.5,-44,15,88);
       ctx.fillStyle=dominoStyle.stripe;ctx.fillRect(-7.5,-28,15,5);
       // Material rim, matching the fragment outlines.
-      ctx.strokeStyle={glass:'#adf6ff',wood:'#ffd294',concrete:'#d5dce3'}[p.material]||'#adf6ff';
+      ctx.strokeStyle=materials[p.material]?.[2]||materials.glass[2];
       ctx.lineWidth=.8;ctx.strokeRect(-7.5,-44,15,88);
       ctx.restore();
       // A tile that turns between frames is in contact: sparks at the top

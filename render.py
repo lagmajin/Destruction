@@ -673,7 +673,7 @@ class Scene:
                             mix(INK, fill_rgb, 0.25 + 0.3 * t),
                             width * s,
                         )
-                tile_rim = MATERIAL_EDGE.get(sim.material, "#adf6ff")
+                tile_rim = MATERIAL_EDGE.get(sim.material, MATERIALS["glass"][2])
                 # Offset highlight leaves a lit bevel on the upper-left edge.
                 d.polygon(
                     [(px - 1.2 * s, py - 1.2 * s) for px, py in tile_pts],
@@ -795,7 +795,7 @@ def movie(path, scenes):
                     (label_x, y),
                     label,
                     font=large,
-                    fill="#bdff72" if domino else scene.edge,
+                    fill=DOMINO["dark"] if domino else scene.edge,
                 )
                 d.text(
                     (label_x, y + 44),
