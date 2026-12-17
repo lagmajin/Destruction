@@ -101,6 +101,10 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 <label for="drops">落下回数（分離で終了）<output id="dropsOut"></output></label>
 <input type="range" id="drops" min="1" max="8" value="1">
 <div id="live">
+<div id="grainOptions" hidden>
+<label for="grain_angle">木目の角度<output id="grainOut"></output></label>
+<input type="range" id="grain_angle" min="-90" max="90" step="5" value="0">
+</div>
 <div id="spacing" hidden>
 <label for="gap">ドミノの中心間隔<output id="gapOut"></output></label>
 <input type="range" id="gap" min="24" max="46" value="36">
@@ -140,7 +144,9 @@ function params(){
   const trial=Math.max(0,-Number($('stack').value)-10);
   if(trial)return {material,mass:24,seed:7,x:640,velocity:0,drops:1,stack:0,gap:0,trial,secondary:Number($('secondary').checked)};
   const p=dropParams();
-  return {...p,trial:0,secondary:['elastic','plastic'].includes(p.material)?1:Number($('secondary').checked)};
+  const angle=+$('grain_angle').value;
+  return {...p,trial:0,secondary:['elastic','plastic'].includes(p.material)?1:Number($('secondary').checked),
+    ...(!offline && p.material==='wood' && !p.stack && !p.gap && angle?{grain_angle:angle}:{})};
 }
 function dropParams(){
   const mode=+$('stack').value;
@@ -156,6 +162,8 @@ function dropParams(){
 function update(){
   const p=params();
   const beam=!p.trial && +$('stack').value<=-2;
+  $('grainOptions').hidden=offline || material!=='wood' || +$('stack').value!==0;
+  $('grainOut').value=$('grain_angle').value+'°';
   $('dropOptions').hidden=!!p.trial;
   $('switcher').hidden=beam;
   $('trialText').hidden=!p.trial;
@@ -354,6 +362,7 @@ function geometry(run){
     const material=run.levels.findLast(l=>l.start<=i).material;
     const [cx,cy]=run.centers[i];
     return {...pathFor(poly,cx,cy),style:materials[material],material,slot:-1,
+      grain:(run.params.grain_angle||0)*Math.PI/180,
       local:poly.map(([x,y])=>[x-cx,y-cy])};
   });
   run.events.forEach(([,i],j)=>roots[i].slot=j);
@@ -362,7 +371,7 @@ function geometry(run){
     const split=run.splits?.find(s=>s.children.includes(c.id));
     return {
       ...pathFor(c.poly),style:roots[c.root].style,source:c,cursor:0,
-      material:roots[c.root].material,local:c.poly,
+      material:roots[c.root].material,local:c.poly,grain:roots[c.root].grain,
       generation:split?.generation||1,
       flash:split?Math.min(1,split.ratio/peakRatio):0
     };
@@ -453,17 +462,12 @@ function paintPiece(shape,x,y,a,age,active,speed=0,heat=0,flash=0){
       ctx.stroke(shape.face);ctx.globalAlpha=1;
     }
     if(shape.material==='wood' && shape.local){
-      // One grain line between the farthest vertices, as in the Pillow renderer.
-      let best=null,bestD=-1;
+      // Clip the grain line to the fragment in its local coordinates.
       const vs=shape.local;
-      for(let a=0;a<vs.length;a++)for(let b=a+1;b<vs.length;b++){
-        const dd=(vs[a][0]-vs[b][0])**2+(vs[a][1]-vs[b][1])**2;
-        if(dd>bestD){bestD=dd;best=[vs[a],vs[b]]}
-      }
-      if(best){
-        ctx.strokeStyle=rims.grain;ctx.lineWidth=.8;
-        ctx.beginPath();ctx.moveTo(...best[0]);ctx.lineTo(...best[1]);ctx.stroke();
-      }
+      const cx=vs.reduce((n,p)=>n+p[0],0)/vs.length,cy=vs.reduce((n,p)=>n+p[1],0)/vs.length;
+      const dx=Math.cos(shape.grain||0)*2000,dy=Math.sin(shape.grain||0)*2000;
+      ctx.save();ctx.clip(shape.face);ctx.strokeStyle=rims.grain;ctx.lineWidth=.8;
+      ctx.beginPath();ctx.moveTo(cx-dx,cy-dy);ctx.lineTo(cx+dx,cy+dy);ctx.stroke();ctx.restore();
     }
   }else{
     // Intact panel cells keep a quiet version of the fragment rim.
@@ -1053,6 +1057,8 @@ function restore(p){
   p.gap ??= 0;
   p.trial ??= 0;
   p.secondary ??= beam?1:0;
+  if(p.grain_angle!==undefined && (!Number.isInteger(p.grain_angle) || p.grain_angle < -90 || p.grain_angle > 90 ||
+      (p.grain_angle && (p.material!=='wood' || p.stack || p.gap || p.trial || offline))))throw Error();
   if(![0,1].includes(p.secondary) || ![0,1,2,3,4].includes(p.trial))throw Error();
   if(p.trial && (beam || p.stack || p.gap || p.seed!==7 || p.drops!==1 || p.x!==640 || p.velocity!==0 || p.mass!==24))throw Error();
   if(!Number.isInteger(p.gap) || (p.gap && (p.gap<24 || p.gap>46 || p.drops!==1 || p.stack || p.x!==640 || p.velocity)))throw Error();
@@ -1066,6 +1072,7 @@ function restore(p){
     return false;
   }
   material=beam?'glass':p.material;
+  $('grain_angle').value=p.grain_angle||0;
   $('secondary').checked=!!p.secondary;
   if(offline)$('presetSeed').value=p.seed;
   for(const k of ['stack','x','velocity','seed'])$(k).value=p[k];

@@ -34,19 +34,22 @@ WAVE_TRANSMISSION = 0.96
 ARREST = 0.05
 
 
-def cells(seed=7, material="glass", x=640):
-    for poly in _layout(seed, material, x):
+def cells(seed=7, material="glass", x=640, grain_angle=0):
+    for poly in _layout(seed, material, x, grain_angle):
         yield list(poly)
 
 
 @lru_cache(maxsize=32)
-def _layout(seed, material, x):
+def _layout(seed, material, x, grain_angle=0):
     # Only immutable vertices are shared. Live bodies belong to a single trial.
-    return tuple(_clip_cells(seed, material, x))
+    return tuple(_clip_cells(seed, material, x, grain_angle))
 
 
-def _clip_cells(seed, material, x):
+def _clip_cells(seed, material, x, grain_angle):
     spec = MATERIALS[material]
+    if not math.isfinite(grain_angle) or not -90 <= grain_angle <= 90:
+        raise ValueError("grain angle must be in [-90, 90] degrees")
+    rotation = math.radians(grain_angle)
     rng = random.Random(seed)
     sites = [
         V(rng.uniform(224, 1056), rng.uniform(306, 374)) for _ in range(spec.count)
@@ -59,7 +62,12 @@ def _clip_cells(seed, material, x):
             if p == q:
                 continue
             # Weighted distance stretches cells parallel to the grain.
-            nx, ny = (q.x - p.x) / spec.grain**2, q.y - p.y
+            if rotation:
+                local = (q - p).rotated(-rotation)
+                normal = V(local.x / spec.grain**2, local.y).rotated(rotation)
+                nx, ny = normal
+            else:
+                nx, ny = (q.x - p.x) / spec.grain**2, q.y - p.y
             mx, my = (p.x + q.x) * 0.5, (p.y + q.y) * 0.5
             # If the most distant box corner is kept, no edge can be cut.
             far_x = right if nx > 0 else left
@@ -122,7 +130,7 @@ class Front:
                 if j in blocked or j in self.reached:
                     continue
                 delta = panel.centers[i] - panel.centers[j]
-                step = V(delta.x, delta.y * panel.spec.grain**0.65).length
+                step = panel.travel(delta)
                 nxt = amp * WAVE_TRANSMISSION * math.exp(-step / decay)
                 if nxt < ARREST:
                     continue
@@ -136,9 +144,10 @@ class Front:
 
 
 class Panel:
-    def __init__(self, seed, material, x):
+    def __init__(self, seed, material, x, grain_angle=0):
         self.spec = MATERIALS[material]
-        self.polys = list(cells(seed, material, x))
+        self.grain_angle = math.radians(grain_angle)
+        self.polys = list(cells(seed, material, x, grain_angle))
         self.centers = [sum(poly, V(0, 0)) / len(poly) for poly in self.polys]
         self.neighbors = [[] for _ in self.polys]
         self.supports = set()
@@ -162,6 +171,11 @@ class Panel:
             (min(i, j), max(i, j)): key for key, (i, j) in self.seams.items()
         }
 
+    def travel(self, delta):
+        """Distance in the material's grain-aligned propagation metric."""
+        local = delta.rotated(-self.grain_angle) if self.grain_angle else delta
+        return V(local.x, local.y * self.spec.grain**0.65).length
+
     def distances(self, contact, *, root=None, exclude=()):
         """Least travel cost through connected cells, with wood grain bias."""
         if root is None:
@@ -179,7 +193,7 @@ class Panel:
                 if j in exclude:
                     continue
                 delta = self.centers[i] - self.centers[j]
-                cost = d + V(delta.x, delta.y * self.spec.grain**0.65).length
+                cost = d + self.travel(delta)
                 if cost < costs.get(j, float("inf")):
                     costs[j] = cost
                     heapq.heappush(queue, (cost, j))
@@ -212,7 +226,7 @@ class Panel:
                 if j in exclude:
                     continue
                 delta = self.centers[i] - self.centers[j]
-                step = V(delta.x, delta.y * self.spec.grain**0.65).length
+                step = self.travel(delta)
                 cost = d + step
                 amp = amps[i] * WAVE_TRANSMISSION * math.exp(-step / decay)
                 if amp < ARREST:
@@ -252,7 +266,7 @@ class Panel:
         load = {i: amp for i, (_, amp) in field.items()}
         for j, i in parents.items():
             delta = self.centers[i] - self.centers[j]
-            step = V(delta.x, delta.y * self.spec.grain**0.65).length
+            step = self.travel(delta)
             load[j] += field[i][1] * WAVE_TRANSMISSION * math.exp(-step / decay)
         for j in load:
             load[j] = min(ratio, load[j])

@@ -30,6 +30,7 @@ class Impact:
         drops=1,
         secondary=True,
         drag=0.0,
+        grain_angle=0,
     ):
         if not 300 <= x <= 980 or not 1 <= mass <= 120 or not 0 <= velocity <= 800:
             raise ValueError("x, mass or velocity outside supported range")
@@ -44,7 +45,7 @@ class Impact:
         self.local_load = {}
         self.damage = 0
         self.material = material
-        self.panel = Panel(seed, material, x)
+        self.panel = Panel(seed, material, x, grain_angle)
         self.spec = self.panel.spec
         self.tick = 0
         self.contact = None

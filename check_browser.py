@@ -202,6 +202,14 @@ def check(page, url, bundle, folder):
     page.click("#toFloor")
     page.click("#zoom")
     assert page.is_visible("#details")
+    if not bundle:
+        page.select_option("#stack", "0")
+        page.click('[data-m="wood"]')
+        assert page.is_visible("#grain_angle")
+        page.locator("#grain_angle").fill("45")
+        page.click("#run")
+        page.wait_for_function("data.params.grain_angle===45 && !$('run').disabled")
+        assert page.locator("#grainOut").inner_text() == "45°"
     assert not errors, errors
     page.close()
 

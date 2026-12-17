@@ -36,7 +36,7 @@ ROOT = Path(__file__).parent
 
 
 def settings(query):
-    raw = dict(parse_qsl(query, strict_parsing=True, max_num_fields=10))
+    raw = dict(parse_qsl(query, strict_parsing=True, max_num_fields=11))
     if raw.keys() - {
         "material",
         "x",
@@ -48,10 +48,18 @@ def settings(query):
         "gap",
         "secondary",
         "trial",
+        "grain_angle",
     }:
         raise ValueError("unknown setting")
     material = raw.pop("material", "glass")
     params = {key: int(value) for key, value in raw.items()}
+    angle = params.get("grain_angle", 0)
+    if not -90 <= angle <= 90 or (angle and (
+        material != "wood" or any(params.get(k, 0) for k in ("stack", "gap", "trial"))
+    )):
+        raise ValueError("grain angle is available for single wood panels")
+    if not angle:
+        params.pop("grain_angle", None)
     if params.get("secondary", 1) not in (0, 1):
         raise ValueError("invalid secondary flag")
     if params.get("trial", 0) not in (0, 1, 2, 3, 4):

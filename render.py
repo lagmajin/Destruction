@@ -84,14 +84,28 @@ def sphere():
 
 
 def farthest_pair(pts):
-    """The two points furthest apart, used for the wood grain line."""
-    best, span = None, -1.0
-    for i, a in enumerate(pts):
-        for b in pts[i + 1 :]:
-            distance = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
-            if distance > span:
-                best, span = (a, b), distance
-    return best
+    """The two points furthest apart, used by comparison movies."""
+    return max(((a, b) for i, a in enumerate(pts) for b in pts[i + 1:]),
+               key=lambda pair: sum((x - y) ** 2 for x, y in zip(*pair)), default=None)
+
+
+def grain_line(pts, angle):
+    """Intersect a line through the convex fragment with its boundary."""
+    cx, cy = (sum(p[k] for p in pts) / len(pts) for k in (0, 1))
+    dx, dy = math.cos(angle), math.sin(angle)
+    hits = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        denominator = dx * ey - dy * ex
+        if abs(denominator) < 1e-9:
+            continue
+        qx, qy = a[0] - cx, a[1] - cy
+        u = (qx * dy - qy * dx) / denominator
+        if -1e-9 <= u <= 1 + 1e-9:
+            hits.append((qx * ey - qy * ex) / denominator)
+    if len(hits) < 2:
+        return None
+    return tuple((cx + t * dx, cy + t * dy) for t in (min(hits), max(hits)))
 
 
 def ball_rim(d, x, y, radius, width=3):
@@ -484,7 +498,7 @@ class Scene:
                     mix(self.edge_rgb, (255, 214, 150), 0.2),
                     max(1, round(s)),
                 )
-                grain = farthest_pair(pts)
+                grain = grain_line(pts, shape.body.angle + sim.panel.grain_angle)
                 if grain:
                     d.line(grain, RIMS["grain"], max(1, round(s)))
             elif material == "concrete":
