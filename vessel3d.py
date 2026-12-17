@@ -170,19 +170,20 @@ def model_xml(cells, edges, material="glass", ball_position=(.16, .012, .12), se
 class VesselSimulation:
     def __init__(self, *, kind="cup", material="glass", thickness=.009, speed=4,
                  height=.12, azimuth=10, failure_model="wave", toughness=1):
-        import mujoco as mj
-        import numpy as np
-
         if not math.isfinite(speed) or not 0 <= speed <= 8:
             raise ValueError("invalid ball speed")
         if not math.isfinite(height) or not .04 <= height <= .20:
             raise ValueError("invalid impact height")
         if not math.isfinite(azimuth) or not 0 <= azimuth <= 360:
             raise ValueError("invalid impact azimuth")
-        if failure_model not in ("wave", "load") or not math.isfinite(toughness) or not .5 <= toughness <= 2:
+        if (material not in ("glass", "ceramic") or failure_model not in ("wave", "load")
+                or not math.isfinite(toughness) or not .5 <= toughness <= 2):
             raise ValueError("invalid failure model or toughness")
-        self.mj, self.np = mj, np
         self.cells, self.edges = vessel_mesh(kind, thickness)
+        import mujoco as mj
+        import numpy as np
+
+        self.mj, self.np = mj, np
         angle = math.radians(azimuth)
         direction = (math.cos(angle), math.sin(angle))
         start_radius = radius(kind, height / .22) + .095

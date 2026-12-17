@@ -110,7 +110,7 @@ def sphere_cells(level=0, core=.6):
 def sphere3d_playback(*, height=.7, speed=0, core=.6, level=0, toughness=1, material="glass"):
     if not all(math.isfinite(v) for v in (height, speed, core, toughness)) or not (
         .05 <= height <= 1.5 and 0 <= speed <= 8 and .5 <= toughness <= 3
-        and material in ("glass", "ceramic")
+        and material in ("glass", "ceramic") and type(level) is int and level in (0, 1)
     ):
         raise ValueError("invalid sphere parameters")
     import mujoco as mj
