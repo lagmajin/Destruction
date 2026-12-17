@@ -35,6 +35,7 @@ from palette import (
 from playback import SecondaryTracks, flatten_fields, pose
 from structure import structure_playback
 from vessel3d import vessel3d_playback
+from brittle_lattice import brittle_playback
 
 ROOT = Path(__file__).parent
 
@@ -328,6 +329,24 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/vessel3d":
             data = (ROOT / "vessel3d.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/brittle":
+            data = (ROOT / "brittle.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/brittle":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=7))
+                if params.keys() - {"notch", "speed", "strength", "disorder", "seed", "twin", "load_time"}:
+                    raise ValueError("unknown lattice parameter")
+                if "twin" in params and params["twin"] not in ("true", "false"):
+                    raise ValueError("invalid twin setting")
+                values = {k: (v == "true" if k == "twin" else int(v) if k == "seed" else float(v))
+                          for k, v in params.items()}
+                data = json.dumps(brittle_playback(**values), separators=(",", ":"),
+                                  allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/vessel3d":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
