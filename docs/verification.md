@@ -35,6 +35,21 @@ lab.py 経由の注入は上書きとして働き、単体表示では既定値�
 
 `fracture.Front` は本体の破砕パイプライン（`Impact` → `Panel.wave`）では使われておらず、`test_front_advances` だけが参照している。状態を持ちながら塞がれたセルを避けて前線を進めるための実験用ソルバーとして意図的に残し、クラスの docstring に「本体からは引退」と明記した。パイプラインへ組み込むと亀裂の到達時刻の式が変わり、校正済みの表示と一致しなくなるため、今回の範囲では統合しない。
 
+## HEAD での再検証（2026-12-17、04ee563）
+
+```
+stress.py --count 300 --workers 2
+PASS 300 runs; 267 with separation
+Total splits 11217, floor 3597
+
+python -m unittest -q
+Ran 44 tests ... OK
+
+check_browser.py（サーバー版と replay.html）
+PASS server
+PASS replay.html
+```
+
 ## 実行した検証
 
 ```
