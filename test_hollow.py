@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from hollow import HollowSimulation, Ring, hollow_playback
+from hollow import HollowSimulation, PROFILES, Ring, Vessel, hollow_playback
 from pymunk import Vec2d as V
 
 
@@ -79,6 +79,36 @@ class RingTests(unittest.TestCase):
         self.assertEqual(data["fps"], 30)
         self.assertEqual(len(data["frames"][0]["polygons"]), 36)
         self.assertGreater(data["frames"][-1]["groups"], 1)
-        for args in ({"thickness": 0}, {"impulse": math.nan}, {"angle": 181}):
+        for args in ({"thickness": 0}, {"impulse": math.nan}, {"angle": 181}, {"kind": "unknown"}):
             with self.assertRaises(ValueError):
                 hollow_playback(**args)
+
+    def test_vessel_sections(self):
+        for kind in PROFILES:
+            for thickness in (4, 12, 30):
+                vessel = Vessel(kind, thickness)
+                polygons = vessel.polygons()
+                self.assertEqual(len(polygons), vessel.sectors)
+                for poly in polygons:
+                    turns = [(poly[(i + 1) % 4] - poly[i]).cross(
+                        poly[(i + 2) % 4] - poly[(i + 1) % 4]) for i in range(4)]
+                    self.assertTrue(all(t < 0 for t in turns))
+                self.assertEqual(vessel.groups([2, 5])[1], (2, 3, 4))
+                with self.assertRaises(ValueError):
+                    vessel.groups([0])
+            sim = HollowSimulation(Vessel(kind), floor=None, gravity=0)
+            for _ in range(60):
+                sim.step()
+            self.assertGreater(len(sim.groups), 1)
+            self.assertTrue(all(b.mass > 0 and b.moment > 0 for b in sim.bodies.values()))
+
+    def test_vessel_contact_at_rims_and_base(self):
+        vessel = Vessel("bottle")
+        left, _ = vessel.contact(-math.pi)
+        right, _ = vessel.contact(math.pi)
+        base, normal = vessel.contact(0)
+        self.assertLess(left.x, 0)
+        self.assertGreater(right.x, 0)
+        self.assertAlmostEqual(left.y, right.y)
+        self.assertGreater(base.y, 98)
+        self.assertGreater(normal.y, .9)

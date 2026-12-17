@@ -16,7 +16,7 @@ button:disabled{opacity:.5}#run{width:100%;margin-top:20px;background:#bdff72;co
 <main>
 <a href="/">← 破砕ラボに戻る</a>
 <h1>中空物体の破壊</h1>
-<p>円筒の断面に衝撃を与え、肉厚と亀裂の広がりを比較します。断面の演出用モデルです。</p>
+<p>円筒や容器の断面に衝撃を与え、肉厚と亀裂の広がりを比較します。断面の演出用モデルです。</p>
 <div class="layout">
 <section>
 <canvas id="view" width="1000" height="530" aria-label="中空円筒の断面シミュレーション"></canvas>
@@ -27,11 +27,16 @@ button:disabled{opacity:.5}#run{width:100%;margin-top:20px;background:#bdff72;co
 </section>
 <aside>
 <h2>実験条件</h2>
+<label for="kind">断面形状</label>
+<select id="kind" style="width:100%;padding:8px;background:#25313d;color:inherit;border-radius:6px">
+<option value="ring">円筒・水平断面</option><option value="cup">コップ・側面断面</option>
+<option value="bottle">瓶・側面断面</option><option value="vase">壺・側面断面</option>
+</select>
 <label for="thickness">肉厚 <output id="thicknessOut"></output></label>
 <input type="range" id="thickness" min="4" max="30" value="12">
 <label for="impulse">衝撃 <output id="impulseOut"></output></label>
 <input type="range" id="impulse" min="0" max="4" step="0.1" value="2">
-<label for="angle">衝撃角度 <output id="angleOut"></output></label>
+<label for="angle">衝撃位置 <output id="angleOut"></output></label>
 <input type="range" id="angle" min="-180" max="180" value="0">
 <button id="run">実験開始</button><p id="status" role="status"></p>
 </aside>
@@ -56,8 +61,8 @@ function draw(){
  }
  for(const i of frame.broken){const p=frame.polygons[i];ctx.beginPath();ctx.moveTo(...p[0]);ctx.lineTo(...p[3]);ctx.strokeStyle='#ffcf82';ctx.lineWidth=2;ctx.stroke();}
  if(index===0 && data.params.impulse>0){
-  const a=data.params.angle*Math.PI/180;ctx.save();ctx.rotate(a);ctx.strokeStyle='#ffcf82';ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(145,0);ctx.lineTo(105,0);ctx.lineTo(114,-7);ctx.moveTo(105,0);ctx.lineTo(114,7);ctx.stroke();ctx.restore();
+  const [[x,y],[nx,ny]]=data.contact;ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(ny,nx));ctx.strokeStyle='#ffcf82';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(45,0);ctx.lineTo(4,0);ctx.lineTo(13,-7);ctx.moveTo(4,0);ctx.lineTo(13,7);ctx.stroke();ctx.restore();
  }
  ctx.restore();$('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';
  $('stats').textContent='亀裂 '+frame.broken.length+' / 剛体 '+frame.groups;
@@ -66,7 +71,7 @@ function stop(){playing=false;$('play').textContent='再生';}
 async function run(){
  stop();$('run').disabled=true;$('status').textContent='計算中…';
  try{
-  const q=new URLSearchParams(fields.map(id=>[id,$(id).value]));
+  const q=new URLSearchParams([...fields,'kind'].map(id=>[id,$(id).value]));
   const response=await fetch('/api/hollow?'+q);if(!response.ok)throw Error('計算に失敗しました');
   data=await response.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';
  }catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}

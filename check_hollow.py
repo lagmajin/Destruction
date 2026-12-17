@@ -21,9 +21,10 @@ def check(browser, base):
     page.wait_for_function("data.params.thickness === 30 && !$('run').disabled")
     assert page.evaluate("data.frames[60].broken.length") == 0
     page.locator("#thickness").fill("6")
+    page.select_option("#kind", "bottle")
     page.locator("#angle").fill("90")
     page.click("#run")
-    page.wait_for_function("data.params.thickness === 6 && !$('run').disabled")
+    page.wait_for_function("data.params.thickness === 6 && data.params.kind === 'bottle' && !$('run').disabled")
     assert page.evaluate("data.frames[60].broken.length") > 0
     page.click("#play")
     page.wait_for_function("index > 0")

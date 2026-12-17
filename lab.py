@@ -306,10 +306,11 @@ class Handler(BaseHTTPRequestHandler):
             mime = "text/html; charset=utf-8"
         elif url.path == "/api/hollow":
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=3))
-                if params.keys() - {"thickness", "impulse", "angle"}:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
+                if params.keys() - {"kind", "thickness", "impulse", "angle"}:
                     raise ValueError("unknown hollow parameter")
-                data = json.dumps(hollow_playback(**{k: float(v) for k, v in params.items()}),
+                data = json.dumps(hollow_playback(**{k: v if k == "kind" else float(v)
+                                                    for k, v in params.items()}),
                                   separators=(",", ":"), allow_nan=False).encode()
             except ValueError as error:
                 self.send_error(400, str(error))
