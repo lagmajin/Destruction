@@ -18,7 +18,10 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <div class="layout"><section><canvas id="view" width="1000" height="580" aria-label="材料破壊の再生"></canvas>
 <div class="controls"><input id="seek" type="range" min="0" max="1" value="0" aria-label="再生位置">
 <div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time"></output><span id="stats"></span></div>
-<canvas id="curve" width="1000" height="160" aria-label="圧縮変位と反力のグラフ" hidden></canvas></div></section>
+<canvas id="curve" width="1000" height="160" aria-label="圧縮変位と反力のグラフ" hidden></canvas>
+<div id="sectionView" hidden><p>厚さ方向の断面　上面から下面へ</p>
+<canvas id="layers" width="1000" height="150" aria-label="炭化と灰化の断面"></canvas>
+<p>薄茶は未変化、黒は炭化、灰色は灰化を示します。</p></div></div></section>
 <aside><h2>実験条件</h2><label for="mode">破壊の種類</label>
 <select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option></select>
 <div id="options"></div><label id="stressOption" hidden>引張指標を表示<input id="stressView" type="checkbox"></label>
@@ -57,7 +60,17 @@ function configure(){stop();request++;data=null;index=0;const config=configs[$('
  draw();}
 function line(a,b,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
 function polygon(p,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();}
-function draw(){drawCurve();ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);if(!data)return;
+function drawLayers(){
+ const panel=$('sectionView');panel.hidden=data?.mode!=='combustion';if(panel.hidden)return;
+ const rows=data.frames[index].layers,g=$('layers').getContext('2d'),h=150/rows.length;
+ g.clearRect(0,0,1000,150);
+ rows.forEach((row,y)=>row.forEach(([c,a],x)=>{
+  const w=1000/row.length;
+  const rgb=[230,187,135].map(v=>Math.round(v*(1-c)+30*(c-a)+175*a));
+  g.fillStyle='rgb('+rgb.join(',')+')';g.fillRect(x*w,y*h,w-1,h-1);
+ }));
+}
+function draw(){drawCurve();drawLayers();ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);if(!data)return;
  const f=data.frames[index];let stats='';
  if(data.mode==='compression'){
   const p=f.positions.map(([x,y])=>[500+(x-5.25)*43,130+y*52]);
@@ -93,7 +106,8 @@ function draw(){drawCurve();ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);i
    const light=72-52*s.char+38*s.ash;
    polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],'hsl(32 '+(40*(1-s.char))+'% '+light+'%)');}
   ctx.fillStyle='#a9a7a2';for(const p of f.particles){const q=project(p);ctx.beginPath();ctx.arc(...q,1.8,0,Math.PI*2);ctx.fill();}
-  stats='炭化 '+Math.round(100*Math.max(...f.segments.map(s=>s.char)))+'% / 灰 '+Math.round(100*Math.max(...f.segments.map(s=>s.ash)))+'%';
+  const mean=key=>f.segments.reduce((sum,s)=>sum+s[key],0)/f.segments.length;
+  stats='全体の炭化残分 '+Math.round(100*(mean('char')-mean('ash')))+'% / 灰 '+Math.round(100*mean('ash'))+'%';
  }
  $('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';$('stats').textContent=stats;
 }

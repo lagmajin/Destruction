@@ -18,7 +18,15 @@
 
 紙と木の断面を層に分け、正規化した熱の拡散から炭化と灰化を進めます。上下層の炭化差で曲率を変え、炭化と灰化で長さを縮めます。灰の粒子は描画用の軌道です。実際の着火条件、燃焼反応、火炎の流体計算は扱いません。
 
-## 参考資料
+## 断面図の読み方
+
+紙は4層、木材は6層とし、木材では層間と長手方向の熱拡散を遅く設定しています。断面図は上が上面です。全体に占める炭化残分は炭化した割合から灰化した割合を引いた値です。
+
+## 条件を変えた一括検証
+
+`python stress_failure_modes.py --count 100` はシード0〜99で各モデルを1回ずつ実行します。最後の範囲は破断結合数、燃焼劣化では全区間の灰化率の合計です。
+
+## 関連文献
 
 - [Oxford DoITPoMS Thermal Shock](https://www.doitpoms.ac.uk/tlplib/ceramics/thermal_shock.php)
 - [University Physics のねじりと主応力](https://mochizuki-tus.github.io/UnivPhys_Textbook_EN/ch20_multiaxial_bending_torsion.html)

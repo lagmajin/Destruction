@@ -37,6 +37,10 @@ def check(browser, base):
     page.select_option("#material", "wood")
     page.click("#run")
     page.wait_for_function("data.params.material==='wood' && !$('run').disabled")
+    assert page.locator("#sectionView").is_visible()
+    initial = page.evaluate("$('layers').toDataURL()")
+    page.locator("#seek").fill("60")
+    assert initial != page.evaluate("$('layers').toDataURL()")
     page.select_option("#mode", "thermal")
     page.wait_for_function("data && data.mode==='thermal' && !$('run').disabled")
     page.select_option("#direction", "heat")
@@ -44,6 +48,7 @@ def check(browser, base):
     page.click("#run")
     page.wait_for_function("data.params.direction==='heat' && data.params.surface==='left' && !$('run').disabled")
     page.locator("#stressView").check()
+    assert not page.locator("#sectionView").is_visible()
     page.locator("#seek").fill("30")
     assert not errors, errors
     page.close()
