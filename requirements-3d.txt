@@ -1,0 +1,2 @@
+# Optional 3D vessel experiment
+mujoco==4.2.0
