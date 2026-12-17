@@ -35,6 +35,27 @@ lab.py 経由の注入は上書きとして働き、単体表示では既定値�
 
 `fracture.Front` は本体の破砕パイプライン（`Impact` → `Panel.wave`）では使われておらず、`test_front_advances` だけが参照している。状態を持ちながら塞がれたセルを避けて前線を進めるための実験用ソルバーとして意図的に残し、クラスの docstring に「本体からは引退」と明記した。パイプラインへ組み込むと亀裂の到達時刻の式が変わり、校正済みの表示と一致しなくなるため、今回の範囲では統合しない。
 
+## Blender の studio 経路
+
+`studio.py` は Blender 内でしか動かず、この環境には Blender がないため実行できない。確認できるのは `studio_materials()` と `STUDIO_PROPS` の対応を固定した単体テスト（`test_studio_material_mapping`、`test_studio_props`）だけで、実際のレンダリング結果は未確認のまま。studio の色を変える場合は Blender のある環境で `movie3d.sh` を回す必要がある。
+
+## 全描画系の最終確認（2026-12-17、21f6ff4）
+
+7系統（`chain_movie`、`secondary_movie`、`closeup`、`bend_movie`、`rebound_movie`、`compare_movie`、`lab.html`）の代表フレームを1枚に合成して並べ、色の不整合や欠けがないことを確認した。
+
+```
+stress.py --count 300 --workers 2
+PASS 300 runs; 267 with separation
+Total splits 11217, floor 3597
+
+python -m unittest -q
+Ran 44 tests ... OK
+
+check_browser.py（サーバー版と replay.html）
+PASS server
+PASS replay.html
+```
+
 ## HEAD での再検証（2026-12-17、5e3eca0）
 
 ```
