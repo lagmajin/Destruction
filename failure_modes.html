@@ -17,7 +17,8 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <p id="description"></p>
 <div class="layout"><section><canvas id="view" width="1000" height="580" aria-label="材料破壊の再生"></canvas>
 <div class="controls"><input id="seek" type="range" min="0" max="1" value="0" aria-label="再生位置">
-<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time"></output><span id="stats"></span></div></div></section>
+<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time"></output><span id="stats"></span></div>
+<canvas id="curve" width="1000" height="160" aria-label="圧縮変位と反力のグラフ" hidden></canvas></div></section>
 <aside><h2>実験条件</h2><label for="mode">破壊の種類</label>
 <select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option></select>
 <div id="options"></div><label id="stressOption" hidden>引張指標を表示<input id="stressView" type="checkbox"></label>
@@ -26,7 +27,7 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 const $=id=>document.getElementById(id),ctx=$('view').getContext('2d');
 const configs={
  compression:{text:'上下の圧板で格子を圧縮します。横方向の膨張と結合の破断を表示します。',fields:[
-  ['strain','圧縮変位比',.03,.35,.01,.22],['strength','抵抗倍率',.5,2,.1,1],['confinement','側面を拘束',false]]},
+  ['strain','圧縮変位比',.03,.35,.01,.22],['strength','抵抗倍率',.5,2,.1,1],['material','材料',['concrete','stone'],['コンクリート','石材']],['seed','ばらつきシード',0,9999,1,7],['confinement','側面を拘束',false]]},
  torsion:{text:'棒の両端に相対回転を与え、軸に沿ったねじれと破断を表示します。',fields:[
   ['turns','回転数',.1,3,.1,1.5],['strength','抵抗倍率',.5,2,.1,1],['material','材料', ['brittle','ductile'],['脆性','延性']]]},
  thermal:{text:'板の縁を急に加熱・冷却した際の温度差と、引張応力の近似による亀裂を表示します。',fields:[
@@ -36,6 +37,14 @@ const configs={
   ['exposure','劣化進行倍率',.5,2,.1,1],['side','劣化する面',['top','bottom'],['上面','下面']],['material','材料',['paper','wood'],['紙','木材']],['seed','ばらつきシード',0,9999,1,7]]}
 };
 let data=null,index=0,playing=false,last=0,fields=[],request=0;
+function drawCurve(){const c=$('curve');c.hidden=!data||data.mode!=='compression';if(c.hidden)return;
+ const g=c.getContext('2d'),frames=data.frames,max=Math.max(1,...frames.map(f=>f.load)),span=Math.max(1,...frames.map(f=>f.opening));
+ const point=f=>[55+910*f.opening/span,130-105*f.load/max];g.clearRect(0,0,1000,160);
+ g.strokeStyle='#455362';g.beginPath();g.moveTo(55,20);g.lineTo(55,130);g.lineTo(965,130);g.stroke();
+ g.strokeStyle='#bdff72';g.beginPath();frames.forEach((f,i)=>{const p=point(f);if(i)g.lineTo(...p);else g.moveTo(...p);});g.stroke();
+ const [x,y]=point(frames[index]);g.fillStyle='#ffac65';g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();
+ g.fillStyle='#aebfce';g.font='14px system-ui';g.fillText('反力',5,18);g.fillText('圧縮変位',890,151);
+}
 function configure(){stop();request++;data=null;index=0;const config=configs[$('mode').value];fields=config.fields;
  $('stressOption').hidden=$('mode').value!=='thermal';
  $('description').textContent=config.text;$('options').replaceChildren();
@@ -48,7 +57,7 @@ function configure(){stop();request++;data=null;index=0;const config=configs[$('
  draw();}
 function line(a,b,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
 function polygon(p,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();}
-function draw(){ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);if(!data)return;
+function draw(){drawCurve();ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);if(!data)return;
  const f=data.frames[index];let stats='';
  if(data.mode==='compression'){
   const p=f.positions.map(([x,y])=>[500+(x-5.25)*43,130+y*52]);

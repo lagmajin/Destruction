@@ -24,6 +24,14 @@ class FailureModeTests(unittest.TestCase):
         self.assertGreater(max(max(f["plastic"]) for f in ductile["frames"]), 0)
         self.assertEqual(max(max(f["plastic"]) for f in brittle["frames"]), 0)
 
+    def test_compression_material_and_reaction(self):
+        concrete = compression(material="concrete")
+        stone = compression(material="stone")
+        self.assertNotEqual(concrete["frames"], stone["frames"])
+        for data in (concrete, stone):
+            self.assertGreater(max(f["load"] for f in data["frames"]), 0)
+            self.assertTrue(all(f["load"] >= 0 for f in data["frames"]))
+
     def test_thermal_gradient_and_arrest(self):
         slow, fast = thermal(rate=.2), thermal(rate=3)
         self.assertGreater(len(fast["frames"][-1]["broken"]), len(slow["frames"][-1]["broken"]))

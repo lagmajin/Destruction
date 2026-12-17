@@ -6,12 +6,14 @@ import random
 from brittle_lattice import BrittleLattice
 
 
-def compression(*, strain=.22, strength=1, confinement=False, seed=7):
+def compression(*, strain=.22, strength=1, confinement=False, seed=7, material="concrete"):
     if not (.03 <= strain <= .35 and .5 <= strength <= 2 and type(confinement) is bool
-            and type(seed) is int and 0 <= seed <= 9999):
+            and type(seed) is int and 0 <= seed <= 9999 and material in ("concrete", "stone")):
         raise ValueError("invalid compression parameters")
     mesh = BrittleLattice(columns=11, rows=7, notch=0, speed=0, disorder=.22, seed=seed)
     bonds = mesh.bonds
+    compression_limit, tension_limit, stiffness = ((.105, .038, 900) if material == "concrete"
+                                                    else (.13, .028, 1200))
     x0, x1 = min(p[0] for p in mesh.rest), max(p[0] for p in mesh.rest)
     top, bottom = list(range(11)), list(range(66, 77))
     height = mesh.rest[bottom[0]][1]
@@ -36,13 +38,13 @@ def compression(*, strain=.22, strength=1, confinement=False, seed=7):
                 continue
             e = (length-b.length)/b.length
             # Compression crushes bonds, while lateral tension splits them.
-            limit = (.105 if e < 0 else .038) * strength * b.limit / .065
+            limit = (compression_limit if e < 0 else tension_limit) * strength * b.limit / .065
             if abs(e) > limit:
                 b.broken_at = tick+1
                 continue
             nx, ny = dx/length, dy/length
             rel = (mesh.vel[c][0]-mesh.vel[a][0])*nx + (mesh.vel[c][1]-mesh.vel[a][1])*ny
-            f = 900*(length-b.length) + 3*rel
+            f = stiffness*(length-b.length) + 3*rel
             for k, n in enumerate((nx, ny)):
                 forces[a][k] += f*n
                 forces[c][k] -= f*n
@@ -79,7 +81,8 @@ def compression(*, strain=.22, strength=1, confinement=False, seed=7):
     return {"mode": "compression", "frames": frames, "fps": 31.25,
             "bonds": [{"a": b.a, "b": b.b, "nodes": b.seam_nodes} for b in bonds],
             "rest": mesh.rest, "top": top, "bottom": bottom,
-            "params": {"strain": strain, "strength": strength, "confinement": confinement, "seed": seed}}
+            "params": {"strain": strain, "strength": strength, "confinement": confinement, "seed": seed,
+                       "material": material}}
 
 
 def torsion(*, turns=1.5, strength=1, material="brittle"):
