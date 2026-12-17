@@ -334,13 +334,13 @@ class Handler(BaseHTTPRequestHandler):
             mime = "text/html; charset=utf-8"
         elif url.path == "/api/brittle":
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=10))
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=13))
                 if params.keys() - {"notch", "speed", "strength", "disorder", "seed", "twin", "load_time",
-                                    "grain_angle", "strength_ratio", "stiffness_ratio"}:
+                                    "grain_angle", "strength_ratio", "stiffness_ratio", "loading", "pulse", "pulse_x"}:
                     raise ValueError("unknown lattice parameter")
                 if "twin" in params and params["twin"] not in ("true", "false"):
                     raise ValueError("invalid twin setting")
-                values = {k: (v == "true" if k == "twin" else int(v) if k == "seed" else float(v))
+                values = {k: (v if k == "loading" else v == "true" if k == "twin" else int(v) if k == "seed" else float(v))
                           for k, v in params.items()}
                 data = json.dumps(brittle_playback(**values), separators=(",", ":"),
                                   allow_nan=False).encode()

@@ -72,3 +72,22 @@ class BrittleLatticeTests(unittest.TestCase):
         self.assertEqual(len(data["frames"]), 51)
         self.assertEqual(data["frames"][0]["broken"], data["frames"][-1]["broken"])
         self.assertEqual(data["events"]["joins"], [])
+
+    def test_local_pulse_momentum_and_sampling(self):
+        sim = BrittleLattice(loading="pulse", pulse=12, pulse_x=.28)
+        self.assertFalse(sim.boundary)
+        self.assertAlmostEqual(sum(v[0] for v in sim.vel), 0)
+        self.assertAlmostEqual(sum(v[1] for v in sim.vel), 0)
+        for _ in range(200):
+            sim.step()
+        self.assertAlmostEqual(sum(v[1] for v in sim.vel), 0, places=8)
+        self.assertTrue(any(b.broken_at and b.broken_at > 0 for b in sim.bonds))
+        data = brittle_playback(loading="pulse", pulse=0)
+        times = [f["time"] for f in data["frames"]]
+        self.assertGreater(len(times), 51)
+        self.assertEqual(times, sorted(set(times)))
+        self.assertEqual(times[-1], 1.6)
+        with self.assertRaises(ValueError):
+            BrittleLattice(loading="unknown")
+        with self.assertRaises(ValueError):
+            BrittleLattice(pulse_x=1.1)

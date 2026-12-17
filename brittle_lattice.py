@@ -26,18 +26,22 @@ class Bond:
 class BrittleLattice:
     def __init__(self, *, columns=25, rows=16, notch=.28, speed=.35,
                  strength=.065, disorder=.15, seed=7, twin=False, load_time=1.2,
-                 grain_angle=0, strength_ratio=1, stiffness_ratio=1):
+                 grain_angle=0, strength_ratio=1, stiffness_ratio=1,
+                 loading="grips", pulse=5, pulse_x=.28):
         values = (notch, speed, strength, disorder, load_time, grain_angle,
-                  strength_ratio, stiffness_ratio)
+                  strength_ratio, stiffness_ratio, pulse, pulse_x)
         if not all(math.isfinite(v) for v in values) or not (
             0 <= notch <= .48 and 0 <= speed <= 2 and .02 <= strength <= .2
             and 0 <= disorder <= .6 and .2 <= load_time <= 1.6
             and 0 <= grain_angle <= 180 and 1 <= strength_ratio <= 4 and 1 <= stiffness_ratio <= 4
+            and 0 <= pulse <= 12 and 0 <= pulse_x <= 1
             and 8 <= columns <= 50 and 6 <= rows <= 32
         ):
             raise ValueError("invalid lattice parameters")
         if type(columns) is not int or type(rows) is not int:
             raise ValueError("integer dimensions required")
+        if loading not in ("grips", "pulse"):
+            raise ValueError("invalid loading mode")
         self.columns, self.rows = columns, rows
         self.dt = .002
         self.stiffness, self.damping = 900., 2.5
@@ -50,6 +54,17 @@ class BrittleLattice:
         self.boundary = {i: (-1 if i < columns else 1)
                          for i in range(len(self.rest))
                          if i < columns or i >= (rows - 1) * columns}
+        if loading == "pulse":
+            self.boundary.clear()
+            mid = (rows // 2 - .5) * math.sqrt(3) / 2
+            x = (columns - .5) * pulse_x
+            weights = [math.exp(-((px - x)**2 + (abs(py - mid) - .5)**2) / (2 * .9**2))
+                       for px, py in self.rest]
+            upper = sum(w for w, (_, y) in zip(weights, self.rest) if y > mid)
+            lower = sum(w for w, (_, y) in zip(weights, self.rest) if y < mid)
+            scale = (upper + lower) / 2
+            for v, w, (_, y) in zip(self.vel, weights, self.rest):
+                v[1] = pulse * w * scale / upper if y > mid else -pulse * w * scale / lower
 
         # Triangles provide the dual graph on which broken seams are drawn.
         triangles = []
@@ -127,21 +142,27 @@ class BrittleLattice:
         self.tick += 1
 
     def frame(self):
-        return {"positions": [[round(x, 4), round(y, 4)] for x, y in self.pos],
+        return {"time": round(self.tick * self.dt, 4),
+                "positions": [[round(x, 4), round(y, 4)] for x, y in self.pos],
                 "broken": [i for i, b in enumerate(self.bonds) if b.broken_at is not None],
                 "strain": [round(max(0., min(1., b.strain / b.limit)), 3) for b in self.bonds]}
 
 
 def brittle_playback(*, notch=.28, speed=.35, strength=.065, disorder=.15, seed=7, twin=False,
-                     load_time=1.2, grain_angle=0, strength_ratio=1, stiffness_ratio=1):
+                     load_time=1.2, grain_angle=0, strength_ratio=1, stiffness_ratio=1,
+                     loading="grips", pulse=5, pulse_x=.28):
     if type(seed) is not int or not 0 <= seed <= 9999 or type(twin) is not bool:
         raise ValueError("invalid lattice seed or notch setting")
     sim = BrittleLattice(notch=notch, speed=speed, strength=strength, disorder=disorder,
                          seed=seed, twin=twin, load_time=load_time, grain_angle=grain_angle,
-                         strength_ratio=strength_ratio, stiffness_ratio=stiffness_ratio)
+                         strength_ratio=strength_ratio, stiffness_ratio=stiffness_ratio,
+                         loading=loading, pulse=pulse, pulse_x=pulse_x)
     frames = []
     for tick in range(801):
-        if tick % 16 == 0:
+        # Preserve the early stress wave in pulse experiments for slow playback.
+        if (loading == "pulse" and tick <= 100 and tick % 2 == 0) or (
+            tick % 16 == 0 and (loading != "pulse" or tick > 100)
+        ):
             frames.append(sim.frame())
         if tick < 800:
             sim.step()
@@ -158,4 +179,5 @@ def brittle_playback(*, notch=.28, speed=.35, strength=.065, disorder=.15, seed=
                        "closures": [t for t, *_ in network["closures"]]},
             "params": {"notch": notch, "speed": speed, "strength": strength, "load_time": load_time,
                        "disorder": disorder, "seed": seed, "twin": twin, "grain_angle": grain_angle,
-                       "strength_ratio": strength_ratio, "stiffness_ratio": stiffness_ratio}}
+                       "strength_ratio": strength_ratio, "stiffness_ratio": stiffness_ratio,
+                       "loading": loading, "pulse": pulse, "pulse_x": pulse_x}}

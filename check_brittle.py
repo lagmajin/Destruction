@@ -28,6 +28,11 @@ def check(browser, base):
     page.click("#play")
     page.wait_for_function("index>0")
     page.click("#play")
+    page.select_option("#loading", "pulse")
+    assert page.locator("#speed").is_disabled()
+    page.click("#run")
+    page.wait_for_function("data.params.loading==='pulse' && !$('run').disabled", timeout=60000)
+    assert page.evaluate("data.frames.length>51 && data.frames[1].time===0.004")
     assert not errors, errors
     page.close()
 

@@ -21,12 +21,15 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <div class="controls"><input id="seek" type="range" min="0" max="50" value="0" aria-label="再生位置">
 <div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time">0.00 s</output><span id="stats"></span></div></div></section>
 <aside><h2>実験条件</h2>
+<label for="loading">負荷方法</label><select id="loading"><option value="grips">上下端の引張</option><option value="pulse">局所開口パルス</option></select>
 <label for="notch">切欠きの長さ <output id="notchOut"></output></label><input id="notch" type="range" min="0" max=".48" step=".01" value=".28">
 <label class="check"><input id="twin" type="checkbox">反対側にも切欠き</label>
 <label for="speed">引張速度 <output id="speedOut"></output></label><input id="speed" type="range" min="0" max=".8" step=".01" value=".35">
 <label for="strength">破断ひずみ <output id="strengthOut"></output></label><input id="strength" type="range" min=".02" max=".2" step=".005" value=".065">
 <label for="disorder">強度のばらつき <output id="disorderOut"></output></label><input id="disorder" type="range" min="0" max=".6" step=".05" value=".15">
 <label for="load_time">負荷時間 <output id="load_timeOut"></output></label><input id="load_time" type="range" min=".2" max="1.6" step=".1" value="1.2">
+<label for="pulse">パルス速度 <output id="pulseOut"></output></label><input id="pulse" type="range" min="0" max="12" step=".5" value="12">
+<label for="pulse_x">パルス位置 <output id="pulse_xOut"></output></label><input id="pulse_x" type="range" min="0" max="1" step=".01" value=".28">
 <h3>方向による強度差</h3>
 <div class="row"><button id="isotropic">等方</button><button id="wood">木目の例</button></div>
 <label for="grain_angle">繊維角度 <output id="grain_angleOut"></output></label><input id="grain_angle" type="range" min="0" max="180" step="5" value="0">
@@ -37,10 +40,14 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
 <script>
 const $=id=>document.getElementById(id),ctx=$('view').getContext('2d');
-const fields=['notch','speed','strength','disorder','load_time','seed','grain_angle','strength_ratio','stiffness_ratio'];
+const fields=['notch','speed','strength','disorder','load_time','seed','grain_angle','strength_ratio','stiffness_ratio','loading','pulse','pulse_x'];
 let data=null,index=0,playing=false,last=0;
 function labels(){for(const id of fields){const out=$(id+'Out');if(out)out.value=$(id).value+(id==='grain_angle'?'°':'');}}
 fields.forEach(id=>$(id).oninput=labels);labels();
+function loadingMode(){const pulse=$('loading').value==='pulse';
+ for(const id of ['speed','load_time'])$(id).disabled=pulse;
+ for(const id of ['pulse','pulse_x'])$(id).disabled=!pulse;}
+$('loading').onchange=loadingMode;loadingMode();
 $('isotropic').onclick=()=>{$('strength_ratio').value=1;$('stiffness_ratio').value=1;labels();};
 $('wood').onclick=()=>{$('strength_ratio').value=3;$('stiffness_ratio').value=2.5;labels();};
 function draw(){if(!data)return;const f=data.frames[index],scale=33;
@@ -67,7 +74,7 @@ function draw(){if(!data)return;const f=data.frames[index],scale=33;
   else continue;
   ctx.beginPath();ctx.arc(...v.p,3.5,0,Math.PI*2);ctx.fill();
  }
- const t=index/data.fps,joins=data.events.joins.filter(n=>n*.002<=t).length;
+ const t=f.time,joins=data.events.joins.filter(n=>n*.002<=t).length;
  $('seek').value=index;$('time').value=t.toFixed(2)+' s';
  $('stats').textContent='破断 '+f.broken.length+' / 先端 '+tips+' / 分岐点 '+junctions+' / 合流 '+joins;
 }
