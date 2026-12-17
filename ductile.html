@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>延性破壊 · Destruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}a,output{color:#bdff72}p,label{color:#aebfce}
+section,aside{background:#151c24;border:1px solid #313941;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0a121e}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+aside,.controls{padding:18px}label{display:flex;justify-content:space-between;margin:16px 0 6px}input[type=range]{width:100%;accent-color:#bdff72}
+button{background:#25313d;color:#eff5fa;border:1px solid #455362;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit}
+#run{width:100%;margin-top:20px;background:#bdff72;color:#14200d;font-weight:bold}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main>
+<a href="/">← 破砕ラボに戻る</a>
+<h1>延性破壊</h1>
+<p>金属板の簡易格子に球を落とします。塑性変形が蓄積すると結合が裂けます。色は塑性変形の蓄積を示します。</p>
+<div class="layout"><section><canvas id="view" width="1000" height="580" aria-label="金属板の塑性変形"></canvas>
+<div class="controls"><input type="range" id="seek" min="0" max="60" value="0" aria-label="再生位置">
+<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time">0.00 s</output><span id="stats"></span></div></div></section>
+<aside><h2>実験条件</h2>
+<label for="mass">球の質量 <output id="massOut"></output></label><input id="mass" type="range" min="1" max="120" value="24">
+<label for="velocity">初速度 <output id="velocityOut"></output></label><input id="velocity" type="range" min="0" max="800" step="10" value="0">
+<label for="yield_strain">降伏ひずみ <output id="yield_strainOut"></output></label><input id="yield_strain" type="range" min="0.01" max="0.2" step="0.01" value="0.06">
+<label for="tear">破断までの蓄積 <output id="tearOut"></output></label><input id="tear" type="range" min="0.1" max="2" step="0.1" value="0.5">
+<button id="run">実験開始</button><p id="status" role="status"></p></aside></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),ctx=$('view').getContext('2d');
+const fields=['mass','velocity','yield_strain','tear'];let data=null,index=0,playing=false,last=0;
+function labels(){for(const id of fields)$(id+'Out').value=$(id).value;}
+fields.forEach(id=>$(id).oninput=labels);labels();
+function draw(){if(!data)return;const f=data.frames[index];ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);
+ ctx.save();ctx.translate(500,220);ctx.strokeStyle='#344454';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-500,300);ctx.lineTo(500,300);ctx.stroke();
+ for(const x of [-209,209]){ctx.fillStyle='#53667b';ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x-17,48);ctx.lineTo(x+17,48);ctx.fill();}
+ for(let i=0;i<f.polygons.length;i++){const p=f.polygons[i],heat=f.plastic[i];ctx.beginPath();ctx.moveTo(...p[0]);for(const v of p.slice(1))ctx.lineTo(...v);ctx.closePath();
+  ctx.fillStyle=`hsl(${205-175*heat} 55% ${48+10*heat}%)`;ctx.fill();ctx.strokeStyle='#253747';ctx.lineWidth=.7;ctx.stroke();}
+ const center=p=>[p.reduce((n,v)=>n+v[0],0)/4,p.reduce((n,v)=>n+v[1],0)/4];
+ ctx.save();ctx.strokeStyle='#ffb46e';ctx.lineWidth=1;ctx.setLineDash([2,3]);
+ for(const [a,b] of f.broken){const p=center(f.polygons[a]),q=center(f.polygons[b]);
+  if(Math.hypot(p[0]-q[0],p[1]-q[1])<80){ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();}}
+ ctx.restore();
+ if(f.ball){ctx.fillStyle='#f28e55';ctx.beginPath();ctx.arc(...f.ball,20,0,Math.PI*2);ctx.fill();}ctx.restore();
+ $('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';$('stats').textContent='裂け '+f.broken.length+(f.ball?'':' / 除荷後');}
+function stop(){playing=false;$('play').textContent='再生';}
+async function run(){stop();$('run').disabled=true;$('status').textContent='計算中…';
+ try{const q=new URLSearchParams(fields.map(id=>[id,$(id).value]));const r=await fetch('/api/ductile?'+q);
+ if(!r.ok)throw Error('計算に失敗しました');data=await r.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';}
+ catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}}
+$('run').onclick=run;$('seek').oninput=()=>{stop();index=+$('seek').value;draw();};
+$('prev').onclick=()=>{stop();index=Math.max(0,index-1);draw();};$('next').onclick=()=>{stop();index=Math.min(data?data.frames.length-1:0,index+1);draw();};
+$('play').onclick=()=>{if(!data)return;if(playing){stop();return;}if(index===data.frames.length-1)index=0;playing=true;last=performance.now();$('play').textContent='停止';};
+function animate(now){if(playing&&data){const n=Math.floor((now-last)*data.fps/1000);if(n>0){index=Math.min(data.frames.length-1,index+n);last+=n*1000/data.fps;draw();if(index===data.frames.length-1)stop();}}requestAnimationFrame(animate);}
+requestAnimationFrame(animate);run();
+</script></html>

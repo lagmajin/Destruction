@@ -15,6 +15,7 @@ from cascade import Cascade
 from composite import composite_playback
 from crack_network import crack_junctions
 from domino import Domino
+from ductile import ductile_playback
 from fracture import MATERIALS
 from hollow import hollow_playback
 from impact import HZ, Impact
@@ -316,6 +317,20 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/composite":
             data = (ROOT / "composite.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/ductile":
+            data = (ROOT / "ductile.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/ductile":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
+                if params.keys() - {"mass", "velocity", "yield_strain", "tear"}:
+                    raise ValueError("unknown ductile parameter")
+                data = json.dumps(ductile_playback(**{k: float(v) for k, v in params.items()}),
+                                  separators=(",", ":"), allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/composite":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))

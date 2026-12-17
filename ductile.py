@@ -20,6 +20,7 @@ class Link:
     rotation: object
     initial: float
     plastic: float = 0.0
+    stretch: float = 0.0
     turn: float = 0.0
     broken: bool = False
 
@@ -101,12 +102,15 @@ class DuctilePlate:
                 change = (abs(strain) - self.yield_strain) * math.copysign(link.initial, strain)
                 link.spring.rest_length += change
                 link.plastic += abs(change) / link.initial
+                if change > 0:
+                    link.stretch += change / link.initial
             angle = b.angle - a.angle - link.rotation.rest_angle
             if abs(angle) > self.yield_strain * 2:
                 change = (abs(angle) - self.yield_strain * 2) * math.copysign(1, angle)
                 link.rotation.rest_angle += change
                 link.turn += abs(change)
-            if link.plastic + link.turn >= self.tear or length > link.initial * 2.5:
+            # Compression dents the lattice. Tension and bending drive tears.
+            if link.stretch + link.turn >= self.tear or length > link.initial * 2.5:
                 link.broken = True
                 self.space.remove(link.spring, link.rotation)
                 self.failures.append((self.tick, link.a, link.b))
