@@ -44,6 +44,7 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 <a id="brittleLink" href="/brittle" hidden style="color:#bdff72;padding:8px">亀裂進展の格子実験 ↗</a>
 <a id="fatigueLink" href="/fatigue" hidden style="color:#bdff72;padding:8px">繰り返し衝突の実験 ↗</a>
 <a id="sphere3dLink" href="/sphere3d" hidden style="color:#bdff72;padding:8px">3D球体の破砕 ↗</a>
+<a id="failureLink" href="/failure-modes" hidden style="color:#bdff72;padding:8px">材料破壊の実験 ↗</a>
 </div>
 <iframe hidden title="文字破砕" id="typeFrame" style="border:0;width:100%;height:900px" data-source="<!--TYPEFX-->"></iframe>
 <div id="physicsLab">
@@ -138,7 +139,7 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 const presets=/*PRESETS*/[], offline=presets.length>0;
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
 if(!offline && location.protocol==='http:' && location.pathname==='/')
-  for(const id of ['hollowLink','compositeLink','ductileLink','structureLink','vessel3dLink','brittleLink','fatigueLink','sphere3dLink'])$(id).hidden=false;
+  for(const id of ['hollowLink','compositeLink','ductileLink','structureLink','vessel3dLink','brittleLink','fatigueLink','sphere3dLink','failureLink'])$(id).hidden=false;
 const materials=/*MATERIALS*/{};
 const dominoStyle=/*DOMINO*/{};
 const ballStyle=/*BALL*/{};

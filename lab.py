@@ -40,6 +40,7 @@ from vessel_gltf import playback_glb, vessel_glb
 from sphere3d import sphere3d_playback
 from brittle_lattice import brittle_playback
 from fatigue import fatigue_playback
+from failure_modes import failure_playback
 
 ROOT = Path(__file__).parent
 
@@ -346,6 +347,23 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/fatigue":
             data = (ROOT / "fatigue.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/failure-modes":
+            data = (ROOT / "failure_modes.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/failure-modes":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
+                mode = params.pop("mode", "compression")
+                if "confinement" in params and params["confinement"] not in ("0", "1"):
+                    raise ValueError("invalid confinement")
+                values = {k: (v if k in ("material", "side") else v == "1" if k == "confinement"
+                              else int(v) if k == "seed" else float(v)) for k, v in params.items()}
+                data = json.dumps(failure_playback(mode, **values), separators=(",", ":"),
+                                  allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/sphere3d":
             data = (ROOT / "sphere3d.html").read_bytes()
             mime = "text/html; charset=utf-8"

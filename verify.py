@@ -13,7 +13,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
 VIEWERS = ("check_browser.py", "check_hollow.py", "check_composite.py", "check_ductile.py",
-           "check_structure.py", "check_brittle.py", "check_fatigue.py")
+           "check_structure.py", "check_brittle.py", "check_fatigue.py", "check_failure_modes.py")
 
 
 def run(*args):
