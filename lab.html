@@ -4,22 +4,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Destruction · 破砕ラボ</title>
 <style>
+:root{--accent:#bdff72}
 *{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
 main{max-width:1480px;margin:auto;padding:0 4vw 40px}header,footer,.row,nav{display:flex;align-items:center;gap:12px}
 header{height:76px;border-bottom:1px solid #293039;letter-spacing:.13em;font:bold 17px monospace}
-mark{background:#bdff72;color:#111923;padding:4px 9px;border-radius:5px}
+mark{background:var(--accent);color:#111923;padding:4px 9px;border-radius:5px}
 small,footer,label{color:#9baabb;font-size:13px}header small,output,.right{margin-left:auto}
 h1{font-size:clamp(22px,3vw,34px);margin:30px 0 24px}h2{margin:0 0 24px;font-size:18px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 298px;gap:20px;align-items:start}
 aside,section{border:1px solid #313941;border-radius:14px;background:#151c24;overflow:hidden}
 aside{padding:24px}canvas{display:block;width:100%;height:auto;background:/*BACKGROUND*/#09111c}
 button,select,input[type=number]{color:inherit;background:#222d39;border:1px solid #3b4652;border-radius:7px;font:inherit;padding:9px 12px;cursor:pointer}
-button:hover,select:hover{border-color:#bdff72}button[aria-pressed=true]{border-color:#bdff72;color:#bdff72;background:#253629}
-button:disabled{opacity:.55}input[type=range]{accent-color:#bdff72;width:100%;cursor:pointer;margin:12px 0}
+button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#253629}
+button:disabled{opacity:.55}input[type=range]{accent-color:var(--accent);width:100%;cursor:pointer;margin:12px 0}
 output,time{color:#e4edf6;font:14px monospace}label{display:flex;align-items:center;margin-top:20px}
-nav{gap:6px}nav button{flex:1;font-size:12px;padding:10px 1px;white-space:nowrap}nav button:last-child{flex:1.4}#run{background:#bdff72;color:#14200d;width:100%;font-weight:700;margin-top:24px;padding:13px}
+nav{gap:6px}nav button{flex:1;font-size:12px;padding:10px 1px;white-space:nowrap}nav button:last-child{flex:1.4}#run{background:var(--accent);color:#14200d;width:100%;font-weight:700;margin-top:24px;padding:13px}
 .row{flex-wrap:wrap}.row button{white-space:nowrap}.controls{padding:10px 20px 18px;border-top:1px solid #313941}
-footer{margin-top:18px;flex-wrap:wrap}#seed{width:90px;margin-left:auto}#status{color:#bdff72}
+footer{margin-top:18px;flex-wrap:wrap}#seed{width:90px;margin-left:auto}#status{color:var(--accent)}
 @media(max-width:900px){.layout{grid-template-columns:1fr}header{height:60px}.controls{padding:6px 10px 12px}.row{gap:6px;flex-wrap:wrap}button,select{padding:7px;font-size:13px}time{font-size:12px}}
 #counts{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid #313941;font-size:13px}
 #counts[hidden]{display:none}#counts label{margin:0 0 0 auto}#counts button{font-size:13px;padding:7px 10px}

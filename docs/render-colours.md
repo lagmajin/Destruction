@@ -41,6 +41,10 @@
 
 内側のリプレイ映像の背景は共有色 (`BACKGROUND`) を使い、外周の額縁だけがローカル、という区別を `compare_movie.py` のコメントにも残している。
 
+## UI アクセント
+
+`lab.html` と `lettering.html` は、それぞれの `<style>` 先頭で `:root{--accent:#bdff72}` を定義し、ボタン・ホバー・マーク・強調文字は `var(--accent)` を参照する。値は各ファイルのローカルな UI chrome で、キャンバスの色（`palette.py`）とは独立している。
+
 ## 文字破砕エディタ
 
 `lettering.html` のキャンバスに描く色（インク・背景・グロー・火花）は `LETTERING` として `palette.py` から注入する。一方、上の表にあるパネル・ボタン・ラベル・強調色は CSS の UI chrome で、`<style>` にローカルに置いている。キャンバスの色を変えたいときは `palette.py` を、画面の見た目を変えたいときは CSS を編集する。
