@@ -17,17 +17,22 @@ class Bond:
     limit: float
     seam: tuple
     seam_nodes: tuple
+    stiffness: float
+    damping: float
     broken_at: int | None = None
     strain: float = 0
 
 
 class BrittleLattice:
     def __init__(self, *, columns=25, rows=16, notch=.28, speed=.35,
-                 strength=.065, disorder=.15, seed=7, twin=False, load_time=1.2):
-        values = (notch, speed, strength, disorder, load_time)
+                 strength=.065, disorder=.15, seed=7, twin=False, load_time=1.2,
+                 grain_angle=0, strength_ratio=1, stiffness_ratio=1):
+        values = (notch, speed, strength, disorder, load_time, grain_angle,
+                  strength_ratio, stiffness_ratio)
         if not all(math.isfinite(v) for v in values) or not (
             0 <= notch <= .48 and 0 <= speed <= 2 and .02 <= strength <= .2
             and 0 <= disorder <= .6 and .2 <= load_time <= 1.6
+            and 0 <= grain_angle <= 180 and 1 <= strength_ratio <= 4 and 1 <= stiffness_ratio <= 4
             and 8 <= columns <= 50 and 6 <= rows <= 32
         ):
             raise ValueError("invalid lattice parameters")
@@ -61,6 +66,7 @@ class BrittleLattice:
             for pair in ((a, b), (b, c), (c, a)):
                 edge_triangles.setdefault(tuple(sorted(pair)), []).append(t)
         rng = random.Random(seed)
+        grain = math.radians(grain_angle)
         self.bonds = []
         mid_y = (rows // 2 - .5) * math.sqrt(3) / 2
         width = columns - .5
@@ -72,8 +78,15 @@ class BrittleLattice:
             crosses = min(pa[1], pb[1]) < mid_y < max(pa[1], pb[1])
             notch_edge = crosses and (midpoint[0] < width * notch or
                                        (twin and midpoint[0] > width * (1 - notch)))
-            limit = strength * (1 + rng.uniform(-disorder, disorder))
+            direction = math.atan2(pb[1] - pa[1], pb[0] - pa[0])
+            aligned = math.cos(direction - grain)**2
+            # Normalize the directional factors to preserve the angular mean.
+            strength_factor = (1 + (strength_ratio - 1) * aligned) / (1 + (strength_ratio - 1) / 2)
+            stiffness_factor = (1 + (stiffness_ratio - 1) * aligned) / (1 + (stiffness_ratio - 1) / 2)
+            limit = strength * strength_factor * (1 + rng.uniform(-disorder, disorder))
             self.bonds.append(Bond(a, b, math.dist(pa, pb), limit, seam, seam_nodes,
+                                   self.stiffness * stiffness_factor,
+                                   self.damping * math.sqrt(stiffness_factor),
                                    0 if notch_edge and notch > 0 else None))
 
     def step(self):
@@ -93,7 +106,7 @@ class BrittleLattice:
             nx, ny = dx / length, dy / length
             relative = ((self.vel[b][0] - self.vel[a][0]) * nx +
                         (self.vel[b][1] - self.vel[a][1]) * ny)
-            force = self.stiffness * (length - bond.length) + self.damping * relative
+            force = bond.stiffness * (length - bond.length) + bond.damping * relative
             fx, fy = force * nx, force * ny
             forces[a][0] += fx
             forces[a][1] += fy
@@ -120,11 +133,12 @@ class BrittleLattice:
 
 
 def brittle_playback(*, notch=.28, speed=.35, strength=.065, disorder=.15, seed=7, twin=False,
-                     load_time=1.2):
+                     load_time=1.2, grain_angle=0, strength_ratio=1, stiffness_ratio=1):
     if type(seed) is not int or not 0 <= seed <= 9999 or type(twin) is not bool:
         raise ValueError("invalid lattice seed or notch setting")
     sim = BrittleLattice(notch=notch, speed=speed, strength=strength, disorder=disorder,
-                         seed=seed, twin=twin, load_time=load_time)
+                         seed=seed, twin=twin, load_time=load_time, grain_angle=grain_angle,
+                         strength_ratio=strength_ratio, stiffness_ratio=stiffness_ratio)
     frames = []
     for tick in range(801):
         if tick % 16 == 0:
@@ -143,4 +157,5 @@ def brittle_playback(*, notch=.28, speed=.35, strength=.065, disorder=.15, seed=
                        "joins": [t for t, *_ in network["joins"]],
                        "closures": [t for t, *_ in network["closures"]]},
             "params": {"notch": notch, "speed": speed, "strength": strength, "load_time": load_time,
-                       "disorder": disorder, "seed": seed, "twin": twin}}
+                       "disorder": disorder, "seed": seed, "twin": twin, "grain_angle": grain_angle,
+                       "strength_ratio": strength_ratio, "stiffness_ratio": stiffness_ratio}}

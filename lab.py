@@ -334,8 +334,9 @@ class Handler(BaseHTTPRequestHandler):
             mime = "text/html; charset=utf-8"
         elif url.path == "/api/brittle":
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=7))
-                if params.keys() - {"notch", "speed", "strength", "disorder", "seed", "twin", "load_time"}:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=10))
+                if params.keys() - {"notch", "speed", "strength", "disorder", "seed", "twin", "load_time",
+                                    "grain_angle", "strength_ratio", "stiffness_ratio"}:
                     raise ValueError("unknown lattice parameter")
                 if "twin" in params and params["twin"] not in ("true", "false"):
                     raise ValueError("invalid twin setting")

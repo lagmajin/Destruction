@@ -18,9 +18,12 @@ def check(browser, base):
     assert page.evaluate("$('view').toDataURL()") != initial
     page.locator("#heat").uncheck()
     page.locator("#twin").check()
+    page.click("#wood")
+    page.locator("#grain_angle").fill("45")
     page.locator("#speed").fill("0")
     page.click("#run")
     page.wait_for_function("data.params.speed===0 && !$('run').disabled", timeout=60000)
+    assert page.evaluate("data.params.grain_angle===45 && data.params.strength_ratio===3")
     assert page.evaluate("data.frames[50].broken.length===data.frames[0].broken.length")
     page.click("#play")
     page.wait_for_function("index>0")

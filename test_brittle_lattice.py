@@ -40,6 +40,24 @@ class BrittleLatticeTests(unittest.TestCase):
                     self.assertAlmostEqual(sum(a.rest[i][k] for i in nodes) / len(nodes), point[k])
         self.assertNotEqual(a.bonds[0].limit, BrittleLattice(seed=4).bonds[0].limit)
 
+    def test_directional_stiffness_and_failure(self):
+        uniform = BrittleLattice(disorder=0)
+        wood = BrittleLattice(disorder=0, grain_angle=0, strength_ratio=3, stiffness_ratio=4)
+        rotated = BrittleLattice(disorder=0, grain_angle=90, strength_ratio=3, stiffness_ratio=4)
+        opposite = BrittleLattice(disorder=0, grain_angle=180, strength_ratio=3, stiffness_ratio=4)
+        self.assertAlmostEqual(sum(b.stiffness for b in wood.bonds) / len(wood.bonds),
+                               uniform.stiffness, delta=15)
+        for i, bond in enumerate(wood.bonds):
+            self.assertAlmostEqual(bond.limit, opposite.bonds[i].limit)
+            self.assertAlmostEqual(bond.stiffness, opposite.bonds[i].stiffness)
+        horizontal = next(i for i, b in enumerate(wood.bonds)
+                          if wood.rest[b.a][1] == wood.rest[b.b][1])
+        self.assertGreater(wood.bonds[horizontal].limit, rotated.bonds[horizontal].limit)
+        self.assertGreater(wood.bonds[horizontal].stiffness, rotated.bonds[horizontal].stiffness)
+        for kwargs in ({"grain_angle": 181}, {"strength_ratio": 0}, {"stiffness_ratio": 5}):
+            with self.assertRaises(ValueError):
+                BrittleLattice(**kwargs)
+
     def test_validation(self):
         for kwargs in ({"speed": math.nan}, {"notch": .5}, {"strength": 0},
                        {"load_time": 0}, {"rows": 4}):

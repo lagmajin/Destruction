@@ -27,15 +27,22 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <label for="strength">破断ひずみ <output id="strengthOut"></output></label><input id="strength" type="range" min=".02" max=".2" step=".005" value=".065">
 <label for="disorder">強度のばらつき <output id="disorderOut"></output></label><input id="disorder" type="range" min="0" max=".6" step=".05" value=".15">
 <label for="load_time">負荷時間 <output id="load_timeOut"></output></label><input id="load_time" type="range" min=".2" max="1.6" step=".1" value="1.2">
+<h3>方向による強度差</h3>
+<div class="row"><button id="isotropic">等方</button><button id="wood">木目の例</button></div>
+<label for="grain_angle">繊維角度 <output id="grain_angleOut"></output></label><input id="grain_angle" type="range" min="0" max="180" step="5" value="0">
+<label for="strength_ratio">破断ひずみの方向比 <output id="strength_ratioOut"></output></label><input id="strength_ratio" type="range" min="1" max="4" step=".1" value="1">
+<label for="stiffness_ratio">剛性の方向比 <output id="stiffness_ratioOut"></output></label><input id="stiffness_ratio" type="range" min="1" max="4" step=".1" value="1">
 <label for="seed">乱数シード</label><input id="seed" type="number" min="0" max="9999" value="7">
 <label class="check"><input id="heat" type="checkbox" checked>引張ひずみを表示</label>
 <button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
 <script>
 const $=id=>document.getElementById(id),ctx=$('view').getContext('2d');
-const fields=['notch','speed','strength','disorder','load_time','seed'];
+const fields=['notch','speed','strength','disorder','load_time','seed','grain_angle','strength_ratio','stiffness_ratio'];
 let data=null,index=0,playing=false,last=0;
-function labels(){for(const id of fields.slice(0,5))$(id+'Out').value=$(id).value;}
+function labels(){for(const id of fields){const out=$(id+'Out');if(out)out.value=$(id).value+(id==='grain_angle'?'°':'');}}
 fields.forEach(id=>$(id).oninput=labels);labels();
+$('isotropic').onclick=()=>{$('strength_ratio').value=1;$('stiffness_ratio').value=1;labels();};
+$('wood').onclick=()=>{$('strength_ratio').value=3;$('stiffness_ratio').value=2.5;labels();};
 function draw(){if(!data)return;const f=data.frames[index],scale=33;
  const project=p=>[92+p[0]*scale,505-p[1]*scale];
  const point=nodes=>project([0,1].map(k=>nodes.reduce((s,i)=>s+f.positions[i][k],0)/nodes.length));
