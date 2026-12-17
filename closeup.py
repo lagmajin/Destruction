@@ -63,9 +63,9 @@ def frame(sim, time, chapter, text, zoom, rate):
         d.line((a, (b[0], a[1])), "#577287", 4)
     panel_fill = ImageColor.getrgb(MATERIALS[sim.material][1])
     panel_rim = {
-        "wood": mix(panel_fill, (107, 58, 30), 0.6),
-        "concrete": mix(panel_fill, (201, 208, 216), 0.5),
-    }.get(sim.material, mix(panel_fill, (234, 255, 255), 0.5))
+        "wood": mix(panel_fill, ImageColor.getrgb(RIMS["wood"]), 0.6),
+        "concrete": mix(panel_fill, ImageColor.getrgb(RIMS["concrete"]), 0.5),
+    }.get(sim.material, mix(panel_fill, ImageColor.getrgb(RIMS["glass"]), 0.5))
     for i, poly in enumerate(sim.panel.polys):
         if i not in sim.detached:
             cell = [project(v) for v in poly]

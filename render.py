@@ -322,7 +322,7 @@ class Scene:
                     (tip.x + math.cos(angle) * outer) * s,
                     (tip.y + math.sin(angle) * outer) * s,
                 ),
-                mix(INK, (210, 251, 255), heat),
+                mix(INK, ImageColor.getrgb(DOMINO["spark"]), heat),
                 max(1, round(s)),
             )
         base = tile.local_to_world((0, 44))
@@ -364,9 +364,9 @@ class Scene:
                 )
                 # A quiet version of the fragment rim for the intact panel.
                 rim = {
-                    "wood": mix(colour, (107, 58, 30), 0.6),
-                    "concrete": mix(colour, (201, 208, 216), 0.5),
-                }.get(sim.material, mix(colour, (234, 255, 255), 0.5))
+                    "wood": mix(colour, RIM_RGB["wood"], 0.6),
+                    "concrete": mix(colour, RIM_RGB["concrete"], 0.5),
+                }.get(sim.material, mix(colour, RIM_RGB["glass"], 0.5))
                 d.polygon(
                     [(v[0] * s, v[1] * s) for v in sim.panel.polys[i]],
                     colour,
@@ -437,7 +437,7 @@ class Scene:
                 ox, oy = dx / length * 2.2 * s, dy / length * 2.2 * s
                 d.line(
                     (a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy),
-                    mix(INK, (234, 255, 255), 0.5),
+                    mix(INK, RIM_RGB["glass"], 0.5),
                     max(1, round(s)),
                 )
             # A newly separated cell flashes with the amplitude that broke it;

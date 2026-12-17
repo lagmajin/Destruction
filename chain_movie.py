@@ -89,9 +89,9 @@ def draw(sim, snapshot=None):
                     mix(fill, (255, 255, 255), 0.3),
                 )
                 rim = {
-                    "wood": mix(fill, (107, 58, 30), 0.6),
-                    "concrete": mix(fill, (201, 208, 216), 0.5),
-                }.get(layer.material, mix(fill, (234, 255, 255), 0.5))
+                    "wood": mix(fill, ImageColor.getrgb(RIMS["wood"]), 0.6),
+                    "concrete": mix(fill, ImageColor.getrgb(RIMS["concrete"]), 0.5),
+                }.get(layer.material, mix(fill, ImageColor.getrgb(RIMS["glass"]), 0.5))
                 d.polygon(pts, fill, rim, 1)
         d.text((104, 340 + offset), f"0{level + 1}", font=TITLE, anchor="mm", fill=edge)
         count = len(layer.detached)
@@ -135,8 +135,8 @@ def draw(sim, snapshot=None):
         elif material == "concrete":
             d.line(pts + [pts[0]], RIMS["concrete"], 2)
         else:
-            d.line(pts + [pts[0]], mix(INK_RGB, (234, 255, 255), 0.45), 1)
-            d.line(pts[:2], (234, 255, 255), 1)
+            d.line(pts + [pts[0]], mix(INK_RGB, ImageColor.getrgb(RIMS["glass"]), 0.45), 1)
+            d.line(pts[:2], ImageColor.getrgb(RIMS["glass"]), 1)
         if sim.tick - t < 7:
             d.line(pts + [pts[0]], "white", 2)
     x, y = sim.ball.position

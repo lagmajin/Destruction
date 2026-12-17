@@ -788,7 +788,7 @@ function draw(){
       if(spin>.5){
         const heat=Math.min(1,spin/3),bucket=Math.floor(tick/6);
         const tipX=x+44*Math.sin(angle),tipY=y-44*Math.cos(angle);
-        ctx.save();ctx.globalAlpha=.35+.55*heat;ctx.strokeStyle='#d2fbff';ctx.lineWidth=1;
+        ctx.save();ctx.globalAlpha=.35+.55*heat;ctx.strokeStyle=dominoStyle.spark;ctx.lineWidth=1;
         for(let k=0;k<4;k++){
           const a=hash01(i*97+k*13+bucket*7)*Math.PI*2,r0=3,r1=r0+4+7*heat;
           ctx.beginPath();ctx.moveTo(tipX+Math.cos(a)*r0,tipY+Math.sin(a)*r0);

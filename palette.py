@@ -61,6 +61,7 @@ DOMINO = {
     "dark": "#bafa78",
     "light": "#def4d1",
     "stripe": "#35734b",
+    "spark": "#d2fbff",
 }
 
 # Dust grains per material, and the spark base/accent colours.

@@ -121,7 +121,7 @@ def draw(sim, color):
                         near[0] + math.cos(angle) * r1,
                         near[1] + math.sin(angle) * r1,
                     ),
-                    mix(ImageColor.getrgb(FLASH["hit"]), (10, 18, 30), k),
+                    mix(ImageColor.getrgb(FLASH["hit"]), ImageColor.getrgb(BACKGROUND), k),
                     1,
                 )
             for _ in range(4):
@@ -132,7 +132,7 @@ def draw(sim, color):
                 r = 1.4 + rng.uniform(0, 1.6)
                 d.ellipse(
                     (px - r, py - r, px + r, py + r),
-                    fill=mix((201, 196, 184), (10, 18, 30), k),
+                    fill=mix((201, 196, 184), ImageColor.getrgb(BACKGROUND), k),
                 )
     return img
 
