@@ -3,6 +3,8 @@
 import math
 import random
 
+from PIL import ImageColor
+
 from palette import BALL
 
 
@@ -84,10 +86,9 @@ class BallDamage:
             # Stronger impulses cut wider, brighter cracks.
             heat = min(1.0, hit.get("impulse", 2100) / 6000)
             glow = 0.7 + 0.9 * heat
-            halo = tuple(
-                round(a + (b - a) * heat)
-                for a, b in zip((110, 58, 28), (255, 190, 120))
-            )
+            edge = ImageColor.getrgb(BALL["crack_halo"])
+            dark = tuple(round(v * 0.42) for v in edge)
+            halo = tuple(round(a + (b - a) * heat) for a, b in zip(dark, edge))
             for i, line in enumerate(hit["lines"]):
                 n = 1 + max(0, sim.tick - hit["tick"] - i * 3)
                 pts = [complex(a, b) * rot for a, b in line[:n]]
