@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from hollow import HollowSimulation, Ring
+from hollow import HollowSimulation, Ring, hollow_playback
 from pymunk import Vec2d as V
 
 
@@ -72,3 +72,13 @@ class RingTests(unittest.TestCase):
             sim.step()
         self.assertFalse(sim.broken)
         self.assertEqual(len(sim.groups), 1)
+
+    def test_playback_and_validation(self):
+        data = hollow_playback(thickness=12, impulse=2, angle=90)
+        self.assertEqual(len(data["frames"]), 61)
+        self.assertEqual(data["fps"], 30)
+        self.assertEqual(len(data["frames"][0]["polygons"]), 36)
+        self.assertGreater(data["frames"][-1]["groups"], 1)
+        for args in ({"thickness": 0}, {"impulse": math.nan}, {"angle": 181}):
+            with self.assertRaises(ValueError):
+                hollow_playback(**args)

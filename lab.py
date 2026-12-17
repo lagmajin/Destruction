@@ -15,6 +15,7 @@ from cascade import Cascade
 from crack_network import crack_junctions
 from domino import Domino
 from fracture import MATERIALS
+from hollow import hollow_playback
 from impact import HZ, Impact
 from palette import (
     BACKGROUND,
@@ -300,6 +301,20 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             data = page([]).encode()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/hollow":
+            data = (ROOT / "hollow.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/hollow":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=3))
+                if params.keys() - {"thickness", "impulse", "angle"}:
+                    raise ValueError("unknown hollow parameter")
+                data = json.dumps(hollow_playback(**{k: float(v) for k, v in params.items()}),
+                                  separators=(",", ":"), allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/run":
             try:
                 data = encoded(url.query)

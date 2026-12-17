@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中空物体 · Destruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}a,output{color:#bdff72}h1{margin:18px 0}p,label{color:#aebfce}
+section,aside{background:#151c24;border:1px solid #313941;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0a121e}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+aside,.controls{padding:18px}label{display:flex;justify-content:space-between;margin:16px 0 6px}input[type=range]{width:100%;accent-color:#bdff72}
+button{background:#25313d;color:#eff5fa;border:1px solid #455362;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit}
+button:disabled{opacity:.5}#run{width:100%;margin-top:20px;background:#bdff72;color:#14200d;font-weight:bold}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main>
+<a href="/">← 破砕ラボに戻る</a>
+<h1>中空物体の破壊</h1>
+<p>円筒の断面に衝撃を与え、肉厚と亀裂の広がりを比較します。断面の演出用モデルです。</p>
+<div class="layout">
+<section>
+<canvas id="view" width="1000" height="530" aria-label="中空円筒の断面シミュレーション"></canvas>
+<div class="controls">
+<input type="range" id="seek" min="0" max="60" value="0" aria-label="再生位置">
+<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time">0.00 s</output><span id="stats"></span></div>
+</div>
+</section>
+<aside>
+<h2>実験条件</h2>
+<label for="thickness">肉厚 <output id="thicknessOut"></output></label>
+<input type="range" id="thickness" min="4" max="30" value="12">
+<label for="impulse">衝撃 <output id="impulseOut"></output></label>
+<input type="range" id="impulse" min="0" max="4" step="0.1" value="2">
+<label for="angle">衝撃角度 <output id="angleOut"></output></label>
+<input type="range" id="angle" min="-180" max="180" value="0">
+<button id="run">実験開始</button><p id="status" role="status"></p>
+</aside>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), ctx=$('view').getContext('2d');
+let data=null,index=0,playing=false,last=0;
+const fields=['thickness','impulse','angle'];
+function labels(){for(const id of fields)$(id+'Out').value=$(id).value+(id==='angle'?'°':'');}
+fields.forEach(id=>$(id).addEventListener('input',labels));labels();
+function draw(){
+ if(!data)return;
+ const frame=data.frames[index];ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,530);
+ ctx.strokeStyle='#304051';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,150+data.floor);ctx.lineTo(1000,150+data.floor);ctx.stroke();
+ ctx.save();ctx.translate(600,150);
+ for(const poly of frame.polygons){
+  ctx.beginPath();ctx.moveTo(...poly[0]);for(const p of poly.slice(1))ctx.lineTo(...p);ctx.closePath();
+  ctx.fillStyle='#367c91';ctx.fill();
+  ctx.strokeStyle='#8cdbeb';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(...poly[0]);ctx.lineTo(...poly[1]);ctx.moveTo(...poly[2]);ctx.lineTo(...poly[3]);ctx.stroke();
+ }
+ for(const i of frame.broken){const p=frame.polygons[i];ctx.beginPath();ctx.moveTo(...p[0]);ctx.lineTo(...p[3]);ctx.strokeStyle='#ffcf82';ctx.lineWidth=2;ctx.stroke();}
+ if(index===0 && data.params.impulse>0){
+  const a=data.params.angle*Math.PI/180;ctx.save();ctx.rotate(a);ctx.strokeStyle='#ffcf82';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(145,0);ctx.lineTo(105,0);ctx.lineTo(114,-7);ctx.moveTo(105,0);ctx.lineTo(114,7);ctx.stroke();ctx.restore();
+ }
+ ctx.restore();$('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';
+ $('stats').textContent='亀裂 '+frame.broken.length+' / 剛体 '+frame.groups;
+}
+function stop(){playing=false;$('play').textContent='再生';}
+async function run(){
+ stop();$('run').disabled=true;$('status').textContent='計算中…';
+ try{
+  const q=new URLSearchParams(fields.map(id=>[id,$(id).value]));
+  const response=await fetch('/api/hollow?'+q);if(!response.ok)throw Error('計算に失敗しました');
+  data=await response.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';
+ }catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}
+}
+$('run').onclick=run;$('seek').oninput=()=>{stop();index=Number($('seek').value);draw();};
+$('prev').onclick=()=>{stop();index=Math.max(0,index-1);draw();};
+$('next').onclick=()=>{stop();index=Math.min(data?data.frames.length-1:0,index+1);draw();};
+$('play').onclick=()=>{if(!data)return;if(playing){stop();return;}if(index===data.frames.length-1)index=0;playing=true;last=performance.now();$('play').textContent='停止';};
+function animate(now){if(playing && data){const steps=Math.floor((now-last)*data.fps/1000);if(steps>0){index=Math.min(data.frames.length-1,index+steps);last+=steps*1000/data.fps;draw();if(index===data.frames.length-1)stop();}}requestAnimationFrame(animate);}
+requestAnimationFrame(animate);run();
+</script>
+</html>

@@ -180,3 +180,25 @@ class HollowSimulation:
     def polygons(self):
         return [[self.bodies[i].local_to_world(p) for p in self.vertices[i]]
                 for i in range(self.ring.sectors)]
+
+
+def hollow_playback(*, thickness=12, impulse=2, angle=0):
+    """Sample two seconds at 30 fps for the cross-section viewer."""
+    if not all(math.isfinite(x) for x in (thickness, impulse, angle)):
+        raise ValueError("parameters must be finite")
+    if not 4 <= thickness <= 30 or not 0 <= impulse <= 4 or not -180 <= angle <= 180:
+        raise ValueError("parameters outside supported range")
+    sim = HollowSimulation(Ring(thickness=thickness), impulse=impulse, angle=math.radians(angle))
+    frames = []
+    for tick in range(961):
+        if tick % 16 == 0:
+            frames.append({
+                "polygons": [[[round(p.x, 2), round(p.y, 2)] for p in poly]
+                             for poly in sim.polygons()],
+                "broken": sorted(sim.broken),
+                "groups": len(sim.groups),
+            })
+        if tick < 960:
+            sim.step()
+    return {"fps": 30, "floor": 300, "frames": frames,
+            "params": {"thickness": thickness, "impulse": impulse, "angle": angle}}
