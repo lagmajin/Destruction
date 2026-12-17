@@ -69,3 +69,21 @@ class VesselMeshTests(unittest.TestCase):
             self.assertTrue(all(sim.data.eq_active[i] == 0 for i in sim.broken))
             for pose in sim.poses():
                 self.assertAlmostEqual(sum(x * x for x in pose[3:]), 1, places=4)
+
+    @unittest.skipUnless(importlib.util.find_spec("mujoco"), "optional MuJoCo is not installed")
+    def test_reaction_failure(self):
+        for thickness, expected in ((.004, True), (.020, False)):
+            sim = VesselSimulation(thickness=thickness, speed=4, failure_model="load", toughness=.5)
+            peak = 0
+            for _ in range(500):
+                sim.step()
+                peak = max(peak, float(max(sim.load_ratios)))
+            self.assertGreater(peak, 0)
+            self.assertEqual(bool(sim.broken), expected)
+            self.assertEqual(bool(sim.load_failures), expected)
+            self.assertFalse(sim.pending)
+            self.assertTrue(all(sim.data.eq_active[i] == 0 for i in sim.broken))
+            self.assertTrue(sim.np.isfinite(sim.data.qpos).all())
+        for kwargs in ({"failure_model": "unknown"}, {"toughness": 0}, {"toughness": math.nan}):
+            with self.assertRaises(ValueError):
+                VesselSimulation(**kwargs)

@@ -143,7 +143,8 @@ def playback_glb(data):
     doc["scenes"][0]["nodes"].append(node)
     channel(node, "translation", positions, "VEC3")
     doc["animations"] = [animation]
-    doc["extras"] = {"parameters": data["params"], "strikes": data["strikes"]}
+    doc["extras"] = {"parameters": data["params"], "strikes": data["strikes"],
+                     "loadFailures": data.get("loadFailures", [])}
     return builder.finish()
 
 
@@ -161,6 +162,8 @@ if __name__ == "__main__":
     parser.add_argument("--speed", type=float, default=4)
     parser.add_argument("--height", type=float, default=120)
     parser.add_argument("--azimuth", type=float, default=10)
+    parser.add_argument("--failure-model", choices=("wave", "load"), default="wave")
+    parser.add_argument("--toughness", type=float, default=1)
     args = vars(parser.parse_args())
     output = args.pop("output")
     content = vessel_glb(**args)

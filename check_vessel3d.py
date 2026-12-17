@@ -18,6 +18,7 @@ def check(browser, base):
     assert download.value.suggested_filename == "vessel-fracture.glb"
     with open(download.value.path(), "rb") as file:
         assert file.read(4) == b"glTF"
+    page.locator("#view").scroll_into_view_if_needed()
     before = page.evaluate("$('view').toDataURL()")
     box = page.locator("#view").bounding_box()
     page.mouse.move(box["x"] + 100, box["y"] + 100)
@@ -32,9 +33,13 @@ def check(browser, base):
     page.locator("#thickness").fill("20")
     page.locator("#height").fill("180")
     page.locator("#azimuth").fill("90")
+    page.select_option("#failure_model", "load")
+    page.locator("#toughness").fill("0.5")
     page.click("#run")
     page.wait_for_function("data.params.kind==='bottle' && data.params.thickness===20 && data.params.height===180 && data.params.azimuth===90 && !$('run').disabled",
                            timeout=60000)
+    assert page.evaluate("data.params.failure_model==='load' && data.frames[1].loads.length===108")
+    page.locator("#showLoads").uncheck()
     page.click("#play")
     page.wait_for_function("index>0")
     page.click("#play")

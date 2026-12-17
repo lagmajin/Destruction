@@ -42,10 +42,10 @@ ROOT = Path(__file__).parent
 
 
 def vessel_parameters(query):
-    params = dict(parse_qsl(query, strict_parsing=True, max_num_fields=6))
-    if params.keys() - {"kind", "material", "thickness", "speed", "height", "azimuth"}:
+    params = dict(parse_qsl(query, strict_parsing=True, max_num_fields=8))
+    if params.keys() - {"kind", "material", "thickness", "speed", "height", "azimuth", "failure_model", "toughness"}:
         raise ValueError("unknown vessel parameter")
-    return {k: v if k in ("kind", "material") else float(v) for k, v in params.items()}
+    return {k: v if k in ("kind", "material", "failure_model") else float(v) for k, v in params.items()}
 
 
 def settings(query):
