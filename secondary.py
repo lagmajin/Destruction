@@ -71,6 +71,7 @@ class Piece:
     # Pose offset inside a merged body: (dx, dy, dangle). None while the piece
     # has a body of its own.
     local: tuple | None = None
+    damage: float = 0.0
 
 
 @dataclass(slots=True)
@@ -141,10 +142,12 @@ def cut(piece, hit):
 class Secondary:
     """Collect new approaches during a step, then replace parents after solving."""
 
-    def __init__(self, space, *, limit=MAX_SPLITS, drag=0.0):
+    def __init__(self, space, *, limit=MAX_SPLITS, drag=0.0, fatigue=False):
         self.space = space
         self.limit = limit
         self.drag = drag
+        self.fatigue = fatigue
+        self.damage_events = []
         self.live = {}
         self.pending = {}
         self.splits = []
@@ -237,7 +240,7 @@ class Secondary:
                 )
             )
             self.landed.add(first.id)
-        if speed < min(STRENGTH.values()):
+        if speed < (min(STRENGTH.values()) * .2 if self.fatigue else min(STRENGTH.values())):
             return
         inv_mass = 0
         for body in (a.body, b.body):
@@ -257,6 +260,13 @@ class Secondary:
                 * (STRENGTH[target.material] * (1 + 0.18 * target.generation)) ** 2
             )
             ratio = energy * share / capacity
+            if self.fatigue and ratio >= .04:
+                target.damage += ratio
+                if len(self.damage_events) < 512:
+                    self.damage_events.append({"tick": self.tick + 1, "piece": target.id,
+                                               "ratio": round(ratio, 5),
+                                               "damage": round(target.damage, 5)})
+                ratio = target.damage
             if ratio < 1:
                 continue
             old = self.pending.get(target.shape)

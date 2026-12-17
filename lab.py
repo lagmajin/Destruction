@@ -37,6 +37,7 @@ from structure import structure_playback
 from vessel3d import vessel3d_playback
 from vessel_gltf import vessel_glb
 from brittle_lattice import brittle_playback
+from fatigue import fatigue_playback
 
 ROOT = Path(__file__).parent
 
@@ -340,6 +341,24 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/brittle":
             data = (ROOT / "brittle.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/fatigue":
+            data = (ROOT / "fatigue.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/fatigue":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
+                if params.keys() - {"material", "speed", "cycles", "fatigue"}:
+                    raise ValueError("unknown fatigue parameter")
+                if "fatigue" in params and params["fatigue"] not in ("0", "1"):
+                    raise ValueError("invalid fatigue flag")
+                values = {k: (v if k == "material" else int(v) == 1 if k == "fatigue"
+                              else int(v) if k == "cycles" else float(v)) for k, v in params.items()}
+                data = json.dumps(fatigue_playback(**values), separators=(",", ":"),
+                                  allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/brittle":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=13))

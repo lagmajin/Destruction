@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>繰り返し衝突 · Destruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}a,output{color:#bdff72}p,label{color:#aebfce}
+section,aside{background:#151c24;border:1px solid #313941;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0a121e}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+aside,.controls{padding:18px}label{display:flex;justify-content:space-between;margin:16px 0 6px}input[type=range]{width:100%;accent-color:#bdff72}
+button,select{background:#25313d;color:#eff5fa;border:1px solid #455362;border-radius:7px;padding:9px 14px;font:inherit;cursor:pointer}
+#run{width:100%;margin-top:20px;background:#bdff72;color:#14200d;font-weight:bold}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#chart{height:100px} .check{justify-content:flex-start;gap:8px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main><a href="/">← 破砕ラボに戻る</a><h1>繰り返し衝突</h1>
+<p>同じ試験片を一定速度で繰り返し床に当て、衝突ごとの損傷と二次破砕を比較します。</p>
+<div class="layout"><section><canvas id="view" width="1000" height="580" aria-label="繰り返し衝突の再生"></canvas>
+<canvas id="chart" width="1000" height="100" aria-label="損傷の履歴"></canvas>
+<div class="controls"><input type="range" id="seek" min="0" max="1" value="0" aria-label="再生位置">
+<div class="row"><button id="play">再生</button><button id="prev">前の衝突</button><button id="next">次の衝突</button>
+<output id="time"></output><span id="stats"></span></div></div></section>
+<aside><h2>実験条件</h2><label for="material">材質</label><select id="material"><option value="glass">ガラス</option><option value="wood">木材</option><option value="concrete">コンクリート</option></select>
+<label for="speed">衝突速度 <output id="speedOut"></output></label><input id="speed" type="range" min="80" max="450" value="180">
+<label for="cycles">繰り返し回数 <output id="cyclesOut"></output></label><input id="cycles" type="range" min="1" max="10" value="5">
+<label class="check"><input type="checkbox" id="fatigue" checked>小さな損傷を蓄積</label>
+<button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
+<script>
+const $=id=>document.getElementById(id),ctx=$('view').getContext('2d'),chart=$('chart').getContext('2d');
+let data=null,index=0,playing=false,last=0;
+function labels(){$('speedOut').value=$('speed').value+' px/s';$('cyclesOut').value=$('cycles').value+' 回';}
+for(const id of ['speed','cycles'])$(id).oninput=labels;labels();
+function draw(){if(!data)return;const f=data.frames[index],t=f.tick;
+ ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);
+ ctx.strokeStyle='#263848';ctx.lineWidth=1;
+ for(let x=0;x<1000;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,580);ctx.stroke();}
+ ctx.fillStyle='#263746';ctx.fillRect(120,500,760,80);ctx.fillStyle='#71889c';ctx.fillRect(120,499,760,2);
+ for(const p of f.pieces){ctx.beginPath();ctx.moveTo(...p.polygon[0]);for(const q of p.polygon.slice(1))ctx.lineTo(...q);
+  ctx.closePath();ctx.fillStyle=p.id===0?'#6ab2c5':'#e6a46c';ctx.fill();ctx.strokeStyle='#c9e7ed';ctx.stroke();}
+ const damage=data.damage.filter(e=>e.tick<=t),value=damage.length?damage[damage.length-1].damage:0;
+ ctx.fillStyle='#243341';ctx.fillRect(40,34,240,12);ctx.fillStyle='#ffad64';ctx.fillRect(40,34,240*Math.min(1,value),12);
+ ctx.fillStyle='#d5e4ef';ctx.font='16px system-ui';ctx.fillText('蓄積損傷 '+value.toFixed(2)+' / 1.00',40,25);
+ chart.fillStyle='#111a23';chart.fillRect(0,0,1000,100);
+ const end=data.frames[data.frames.length-1].tick,x=n=>20+960*n/end;
+ chart.strokeStyle='#405464';chart.beginPath();chart.moveTo(20,16);chart.lineTo(980,16);chart.stroke();
+ for(const c of data.contacts){chart.strokeStyle='#586b7b';chart.beginPath();chart.moveTo(x(c.tick),10);chart.lineTo(x(c.tick),86);chart.stroke();}
+ chart.strokeStyle='#ffad64';chart.lineWidth=2;chart.beginPath();chart.moveTo(20,84);
+ let y=84;for(const e of data.damage){const xx=x(e.tick),yy=84-68*Math.min(1,e.damage);
+  chart.lineTo(xx,y);chart.lineTo(xx,yy);y=yy;}chart.lineTo(980,y);chart.stroke();
+ chart.strokeStyle='#bdff72';chart.beginPath();chart.moveTo(x(t),0);chart.lineTo(x(t),100);chart.stroke();
+ $('seek').value=index;$('time').value=(t/data.hz).toFixed(2)+' s';
+ $('stats').textContent='衝突 '+data.contacts.filter(c=>c.tick<=t).length+' / 破片 '+f.pieces.length;
+}
+function stop(){playing=false;$('play').textContent='再生';}
+async function run(){stop();$('run').disabled=true;$('status').textContent='計算中…';try{
+ const q=new URLSearchParams({material:$('material').value,speed:$('speed').value,cycles:$('cycles').value,fatigue:Number($('fatigue').checked)});
+ const r=await fetch('/api/fatigue?'+q);if(!r.ok)throw Error('入力を確認してください');
+ data=await r.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';
+ }catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}}
+function jump(dir){stop();if(!data)return;
+ const points=data.contacts.map(c=>data.frames.findIndex(f=>f.tick>=c.tick));
+ const candidates=points.filter(i=>i>=0&&(dir>0?i>index:i<index));
+ if(!candidates.length)return;index=dir>0?candidates[0]:candidates[candidates.length-1];draw();}
+$('run').onclick=run;$('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);
+$('seek').oninput=()=>{stop();index=+$('seek').value;draw();};
+$('play').onclick=()=>{if(!data)return;if(playing){stop();return;}if(index===data.frames.length-1)index=0;
+ playing=true;last=performance.now();$('play').textContent='停止';};
+function animate(now){if(playing&&data){const n=Math.floor((now-last)*30/1000);
+ if(n>0){index=Math.min(data.frames.length-1,index+n);last+=n*1000/30;draw();if(index===data.frames.length-1)stop();}}requestAnimationFrame(animate);}
+requestAnimationFrame(animate);run();
+</script></html>
