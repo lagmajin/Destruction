@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from bending import beam_playback
 from cascade import Cascade
+from composite import composite_playback
 from crack_network import crack_junctions
 from domino import Domino
 from fracture import MATERIALS
@@ -312,6 +313,21 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/hollow":
             data = (ROOT / "hollow.html").read_bytes()
             mime = "text/html; charset=utf-8"
+        elif url.path == "/composite":
+            data = (ROOT / "composite.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif url.path == "/api/composite":
+            try:
+                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
+                if params.keys() - {"layup", "mass", "interface", "velocity"}:
+                    raise ValueError("unknown composite parameter")
+                data = json.dumps(composite_playback(**{k: v if k == "layup" else float(v)
+                                                       for k, v in params.items()}),
+                                  separators=(",", ":"), allow_nan=False).encode()
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            mime = "application/json"
         elif url.path == "/api/hollow":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))

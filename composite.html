@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>複合材 · Destruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1116;color:#eff5fa;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}a,output{color:#bdff72}p,label{color:#aebfce}
+section,aside{background:#151c24;border:1px solid #313941;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0a121e}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+aside,.controls{padding:18px}label{display:flex;justify-content:space-between;margin:16px 0 6px}input[type=range]{width:100%;accent-color:#bdff72}
+button,select{background:#25313d;color:#eff5fa;border:1px solid #455362;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit}
+#run{width:100%;margin-top:20px;background:#bdff72;color:#14200d;font-weight:bold}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main>
+<a href="/">← 破砕ラボに戻る</a>
+<h1>複合材の破壊</h1>
+<p>積層板への落下試験です。各層の破断と層間剥離を別々に計算します。</p>
+<div class="layout">
+<section><canvas id="view" width="1000" height="580" aria-label="積層板の破壊"></canvas>
+<div class="controls"><input type="range" id="seek" min="0" max="60" value="0" aria-label="再生位置">
+<div class="row"><button id="play">再生</button><button id="prev">‹</button><button id="next">›</button><output id="time">0.00 s</output><span id="stats"></span></div></div></section>
+<aside><h2>実験条件</h2>
+<label for="layup">積層材</label><select id="layup" style="width:100%"><option value="laminated_glass">合わせガラス</option><option value="plywood">合板</option><option value="reinforced">鉄筋コンクリート近似</option></select>
+<label for="mass">球の質量 <output id="massOut"></output></label><input id="mass" type="range" min="1" max="120" value="24">
+<label for="interface">層間強度 <output id="interfaceOut"></output></label><input id="interface" type="range" min="0.2" max="4" step="0.1" value="1">
+<label for="velocity">初速度 <output id="velocityOut"></output></label><input id="velocity" type="range" min="0" max="800" step="10" value="0">
+<button id="run">実験開始</button><p id="status" role="status"></p>
+</aside></div></main>
+<script>
+const $=id=>document.getElementById(id),ctx=$('view').getContext('2d');
+const fields=['mass','interface','velocity'];
+let data=null,index=0,playing=false,last=0;
+const colors={glass:'#4a9cb4',polymer:'#a89a65',wood:'#aa7846',crosswood:'#886039',concrete:'#87939b',steel:'#53778c'};
+function labels(){for(const id of fields)$(id+'Out').value=$(id).value;}
+fields.forEach(id=>$(id).oninput=labels);labels();
+function draw(){
+ if(!data)return;
+ const f=data.frames[index];ctx.fillStyle='#0a121e';ctx.fillRect(0,0,1000,580);
+ ctx.save();ctx.translate(500,220);
+ ctx.strokeStyle='#344454';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-500,300);ctx.lineTo(500,300);ctx.stroke();
+ for(const x of [-208,208]){ctx.fillStyle='#53667b';ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x-17,48);ctx.lineTo(x+17,48);ctx.fill();}
+ for(let i=0;i<f.polygons.length;i++){
+  const p=f.polygons[i],row=Math.floor(i/data.columns);ctx.beginPath();ctx.moveTo(...p[0]);for(const v of p.slice(1))ctx.lineTo(...v);ctx.closePath();
+  ctx.fillStyle=colors[data.layers[row]];ctx.fill();ctx.strokeStyle='#273745';ctx.lineWidth=.8;ctx.stroke();
+ }
+ for(const [i,kind] of f.broken){const p=f.polygons[i],a=kind==='ply'?p[1]:p[2],b=kind==='ply'?p[2]:p[3];
+  ctx.strokeStyle=kind==='ply'?'#ffb979':'#f6e36c';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
+ ctx.fillStyle='#f28e55';ctx.beginPath();ctx.arc(...f.ball,20,0,Math.PI*2);ctx.fill();ctx.restore();
+ $('seek').value=index;$('time').value=(index/data.fps).toFixed(2)+' s';
+ const ply=f.broken.filter(b=>b[1]==='ply').length;$('stats').textContent='層内 '+ply+' / 剥離 '+(f.broken.length-ply);
+}
+function stop(){playing=false;$('play').textContent='再生';}
+async function run(){stop();$('run').disabled=true;$('status').textContent='計算中…';
+ try{const q=new URLSearchParams([...fields,'layup'].map(id=>[id,$(id).value]));const r=await fetch('/api/composite?'+q);
+ if(!r.ok)throw Error('計算に失敗しました');data=await r.json();index=0;$('seek').max=data.frames.length-1;draw();$('status').textContent='計算完了';}
+ catch(e){$('status').textContent=e.message;}finally{$('run').disabled=false;}}
+$('run').onclick=run;$('seek').oninput=()=>{stop();index=+$('seek').value;draw();};
+$('prev').onclick=()=>{stop();index=Math.max(0,index-1);draw();};$('next').onclick=()=>{stop();index=Math.min(data?data.frames.length-1:0,index+1);draw();};
+$('play').onclick=()=>{if(!data)return;if(playing){stop();return;}if(index===data.frames.length-1)index=0;playing=true;last=performance.now();$('play').textContent='停止';};
+function animate(now){if(playing&&data){const n=Math.floor((now-last)*data.fps/1000);if(n>0){index=Math.min(data.frames.length-1,index+n);last+=n*1000/data.fps;draw();if(index===data.frames.length-1)stop();}}requestAnimationFrame(animate);}
+requestAnimationFrame(animate);run();
+</script></html>

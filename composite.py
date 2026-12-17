@@ -65,31 +65,36 @@ class CompositeBeam:
         self.space.iterations = 40
         self.tick = 0
         self.cells, self.bonds, self.failures = [], [], []
-        self.width, self.height = 440 / columns, 16
+        self.width = 440 / columns
+        # The steel strip represents the longitudinal reinforcement in section.
+        self.heights = (24, 18, 6) if layup == "reinforced" else (16, 16, 16)
         names = LAYUPS[layup]
+        top = -sum(self.heights) / 2
         for row, name in enumerate(names):
             spec = PLIES[name]
+            h = self.heights[row]
             for col in range(columns):
-                w, h = self.width, self.height
+                w = self.width
                 m = w * h * spec.density
                 body = pm.Body(m, pm.moment_for_box(m, (w, h)))
-                body.position = (-220 + (col + .5) * w, (row - 1) * h)
+                body.position = (-220 + (col + .5) * w, top + h / 2)
                 shape = pm.Poly.create_box(body, (w, h))
                 shape.friction, shape.elasticity = .65, .1
                 self.space.add(body, shape)
                 self.cells.append((body, name, row, col))
+            top += h
         for row in range(len(names)):
             for col in range(columns):
                 i = row * columns + col
                 body, name, _, _ = self.cells[i]
                 if col + 1 < columns:
                     self._bond(i, i + 1, body.position + (self.width / 2, 0),
-                               "ply", PLIES[name].force * self.height,
+                               "ply", PLIES[name].force * self.heights[row],
                                PLIES[name].bending)
                 if row + 1 < len(names):
                     other = self.cells[i + columns][1]
                     strength = min(PLIES[name].force, PLIES[other].force)
-                    self._bond(i, i + columns, body.position + (0, self.height / 2),
+                    self._bond(i, i + columns, body.position + (0, self.heights[row] / 2),
                                "interface", strength * self.width * interface,
                                min(PLIES[name].bending, PLIES[other].bending) * interface)
         left = self.cells[2 * columns][0]
@@ -131,9 +136,13 @@ class CompositeBeam:
                 self.failures.append((self.tick, bond.a, bond.b, bond.kind, ratio))
 
     def polygons(self):
-        w, h = self.width / 2, self.height / 2
-        local = (V(-w, -h), V(w, -h), V(w, h), V(-w, h))
-        return [[body.local_to_world(p) for p in local] for body, *_ in self.cells]
+        w = self.width / 2
+        result = []
+        for body, _, row, _ in self.cells:
+            h = self.heights[row] / 2
+            local = (V(-w, -h), V(w, -h), V(w, h), V(-w, h))
+            result.append([body.local_to_world(p) for p in local])
+        return result
 
 
 def composite_playback(*, layup="laminated_glass", mass=24, interface=1, velocity=0):

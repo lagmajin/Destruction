@@ -37,7 +37,8 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 <button id="physicsTab" aria-pressed="true">衝突と破砕</button>
 <button id="typeTab" aria-pressed="false">文字破砕</button>
 <a id="hollowLink" href="/hollow" hidden style="color:#bdff72;padding:8px">中空物体の実験 ↗</a>
-<script>if(location.protocol==='http:' && location.pathname==='/')document.getElementById('hollowLink').hidden=false;</script></div>
+<a id="compositeLink" href="/composite" hidden style="color:#bdff72;padding:8px">複合材の実験 ↗</a>
+<script>if(location.protocol==='http:' && location.pathname==='/')for(const id of ['hollowLink','compositeLink'])document.getElementById(id).hidden=false;</script></div>
 <iframe hidden title="文字破砕" id="typeFrame" style="border:0;width:100%;height:900px" data-source="<!--TYPEFX-->"></iframe>
 <div id="physicsLab">
 <div class="layout">
