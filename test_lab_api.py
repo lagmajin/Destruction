@@ -1,7 +1,9 @@
 import json
+import sys
 import threading
 import unittest
 from http.server import HTTPServer
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -42,3 +44,11 @@ class ApiTests(unittest.TestCase):
             data = json.load(response)
         self.assertEqual(data["params"]["cycles"], 1)
         self.assertEqual(len(data["contacts"]), 1)
+
+    def test_optional_3d_dependency(self):
+        with patch.dict(sys.modules, {"mujoco": None}):
+            for path in ("/api/sphere3d", "/api/vessel3d", "/api/sphere3d.glb"):
+                with self.subTest(path=path):
+                    with self.assertRaises(HTTPError) as error:
+                        urlopen(self.base + path, timeout=5)
+                    self.assertEqual(error.exception.code, 503)
