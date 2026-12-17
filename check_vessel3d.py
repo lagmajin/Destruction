@@ -13,6 +13,11 @@ def check(browser, base):
     page.click("#vessel3dLink")
     page.wait_for_function("data && data.frames.length===41", timeout=60000)
     assert page.evaluate("data.cells.length===60 && data.edges.length===108")
+    with page.expect_download(timeout=60000) as download:
+        page.click("#export")
+    assert download.value.suggested_filename == "vessel-fracture.glb"
+    with open(download.value.path(), "rb") as file:
+        assert file.read(4) == b"glTF"
     before = page.evaluate("$('view').toDataURL()")
     box = page.locator("#view").bounding_box()
     page.mouse.move(box["x"] + 100, box["y"] + 100)

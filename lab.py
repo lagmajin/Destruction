@@ -35,9 +35,17 @@ from palette import (
 from playback import SecondaryTracks, flatten_fields, pose
 from structure import structure_playback
 from vessel3d import vessel3d_playback
+from vessel_gltf import vessel_glb
 from brittle_lattice import brittle_playback
 
 ROOT = Path(__file__).parent
+
+
+def vessel_parameters(query):
+    params = dict(parse_qsl(query, strict_parsing=True, max_num_fields=6))
+    if params.keys() - {"kind", "material", "thickness", "speed", "height", "azimuth"}:
+        raise ValueError("unknown vessel parameter")
+    return {k: v if k in ("kind", "material") else float(v) for k, v in params.items()}
 
 
 def settings(query):
@@ -348,21 +356,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(400, str(error))
                 return
             mime = "application/json"
-        elif url.path == "/api/vessel3d":
+        elif url.path in ("/api/vessel3d", "/api/vessel3d.glb"):
             try:
-                params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=6))
-                if params.keys() - {"kind", "material", "thickness", "speed", "height", "azimuth"}:
-                    raise ValueError("unknown vessel parameter")
-                data = json.dumps(vessel3d_playback(**{k: v if k in ("kind", "material") else float(v)
-                                                     for k, v in params.items()}),
-                                  separators=(",", ":"), allow_nan=False).encode()
+                params = vessel_parameters(url.query)
+                if url.path.endswith(".glb"):
+                    data = vessel_glb(**params)
+                else:
+                    data = json.dumps(vessel3d_playback(**params), separators=(",", ":"),
+                                      allow_nan=False).encode()
             except ModuleNotFoundError as error:
                 self.send_error(503, "Install requirements-3d.txt to enable the 3D experiment")
                 return
             except ValueError as error:
                 self.send_error(400, str(error))
                 return
-            mime = "application/json"
+            mime = "model/gltf-binary" if url.path.endswith(".glb") else "application/json"
         elif url.path == "/api/structure":
             try:
                 params = dict(parse_qsl(url.query, strict_parsing=True, max_num_fields=4))
@@ -422,6 +430,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", mime)
+        if url.path == "/api/vessel3d.glb":
+            self.send_header("Content-Disposition", 'attachment; filename="vessel-fracture.glb"')
         if url.path == "/api/run":
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(data)))
