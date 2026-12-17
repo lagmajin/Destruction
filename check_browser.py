@@ -207,9 +207,18 @@ def check(page, url, bundle, folder):
         page.click('[data-m="wood"]')
         assert page.is_visible("#grain_angle")
         page.locator("#grain_angle").fill("45")
+        page.locator("#mass").fill("36")
         page.click("#run")
         page.wait_for_function("data.params.grain_angle===45 && !$('run').disabled")
         assert page.locator("#grainOut").inner_text() == "45°"
+        assert page.evaluate("data.friction.length>0 && particles.some(p=>p.smoke)")
+        page.locator("#wind").fill("50")
+        assert page.locator("#windLevel").inner_text() == "50 px/s"
+        assert page.evaluate("""()=>{
+          const p={x:1,y:2,vx:10,vy:-30,phase:0};
+          return smokePosition(p,0,50)[0]===1 && smokePosition(p,0,50)[1]===2
+            && smokePosition(p,1,50)[0]>smokePosition(p,1,0)[0];
+        }""")
     assert not errors, errors
     page.close()
 

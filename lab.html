@@ -62,6 +62,12 @@ input[type=checkbox]{accent-color:#bcff70;width:16px;height:16px;margin:0 7px 0 
 <label for="dust" style="margin:0;gap:12px">粉塵・木くず
 <input id="dust" type="range" min="0" max="200" value="100" step="10" style="flex:1;max-width:220px">
 <output id="dustLevel" style="margin-left:0">100%</output></label>
+<label for="smoke" style="margin:0;gap:12px">煙状の浮遊粉塵
+<input id="smoke" type="range" min="0" max="200" value="100" step="10" style="flex:1;max-width:220px">
+<output id="smokeLevel" style="margin-left:0">100%</output></label>
+<label for="wind" style="margin:0;gap:12px">風速
+<input id="wind" type="range" min="-100" max="100" value="0" step="10" style="flex:1;max-width:220px">
+<output id="windLevel" style="margin-left:0">0 px/s</output></label>
 <input id="timeline" type="range" min="0" max="1440" value="0" aria-label="再生位置">
 <div class="row">
 <button id="play">再生</button><button id="back" aria-label="前のコマ">‹</button><button id="next" aria-label="次のコマ">›</button>
@@ -234,10 +240,12 @@ function puffSprite(rgb,seed){
 for(const spec of Object.values(dustTypes)){
   spec.sprites=Array.from({length:5},(_,n)=>puffSprite(spec.rgb,81+n));
 }
+const smokeSprites=Array.from({length:5},(_,n)=>puffSprite([157,165,173],103+n));
 function emitDust(run){
-  const random=randomStream(run.params.seed+113),out=[],floor=run.height-78;
+  const random=randomStream(run.params.seed+113),out=[],smokeSources=[],floor=run.height-78;
   function burst(i,start,x,y,ground,speed){
     const type=run.levels.findLast(l=>l.start<=i).material,spec=dustTypes[type];
+    if(type!=='glass' && speed>400)smokeSources.push({start,x,y,ground,speed});
     const force=Math.min(1.5,Math.max(.55,speed/650));
     for(let k=-spec.clouds;k<spec.grains;k++){
       const mist=k<0,side=random()<.5?-1:1;
@@ -292,6 +300,17 @@ function emitDust(run){
   for(const [t,id,root,point,speed] of run.landings||[]){
     if(!atFloor.has(id))burst(root,t,...point,true,speed);
   }
+  // Sliding work generates fine particles even when no new split occurs.
+  for(const hit of [...(run.friction||[])].sort((a,b)=>b.work-a.work).slice(0,64)){
+    burst(hit.root,hit.tick,...hit.point,true,hit.speed);
+  }
+  // A bounded set of strong dust sources feeds a passive buoyant plume.
+  for(const s of smokeSources.sort((a,b)=>b.speed-a.speed).slice(0,48)){
+    for(let k=0;k<3;k++)out.push({start:s.start+random()*8,x:s.x,y:s.y,ground:s.ground,
+      mist:true,smoke:true,type:'smoke',vx:(random()-.35)*100,vy:-35-random()*80,
+      life:2.1+random()*1.7,size:32+random()*46,phase:random()*6.28,
+      sprite:smokeSprites[Math.floor(random()*5)]});
+  }
   out.sort((a,b)=>Number(b.mist)-Number(a.mist));
   const bins=[];
   for(const particle of out){
@@ -302,22 +321,32 @@ function emitDust(run){
   out.bins=bins;
   return out;
 }
+function smokePosition(p,t,wind){
+  // Closed-form drag and buoyancy keep scrubbing and reverse playback stable.
+  const tau=.7,travel=tau*(1-Math.exp(-t/tau));
+  const curl=12*(Math.sin(p.phase+2*t)-Math.sin(p.phase));
+  return [p.x+wind*t+(p.vx-wind)*travel+curl,
+    p.y+p.vy*travel-24*(t-travel)];
+}
 function drawDust(){
   const strength=+$('dust').value/100;
-  if(!strength || !particles.length)return;
+  const smokeStrength=+$('smoke').value/100;
+  if((!strength && !smokeStrength) || !particles.length)return;
   const floor=data.params.trial?data.blocks[0]?.[1]??720:data.height-78;
   ctx.save();ctx.beginPath();ctx.rect(0,0,1280,floor);ctx.clip();
   for(const p of particles.bins[Math.floor(tick/120)]||[]){
     const t=(tick-p.start)/data.hz;
     if(t<0 || t>=p.life)continue;
+    const amount=p.smoke?smokeStrength:strength;if(!amount)continue;
     const f=t/p.life,drag=p.mist?2.4:1.65;
     const distance=(1-Math.exp(-drag*t))/drag;
     let x=p.x+p.vx*distance,y=p.y+p.vy*distance;
     if(p.mist){
-      x+=t*(22+19*Math.sin(p.phase+3*t));
-      y+=t*(p.ground?-15:18)+8*Math.sin(p.phase+5*t)*t;
+      if(p.smoke){[x,y]=smokePosition(p,t,+$('wind').value);}
+      else{x+=t*(22+19*Math.sin(p.phase+3*t));
+        y+=t*(p.ground?-15:18)+8*Math.sin(p.phase+5*t)*t;}
       const r=p.size*(.18+1.8*Math.sqrt(f));
-      ctx.globalAlpha=Math.min(1,strength*.105*Math.min(1,t*18)*(1-f)**1.6);
+      ctx.globalAlpha=Math.min(1,amount*(p.smoke?.16:.105)*Math.min(1,t*18)*(1-f)**1.6);
       ctx.drawImage(p.sprite,x-r,y-r,r*2,r*2);
     }else{
       y+=(p.type==='wood'?440:850)*(t-distance)/drag;
@@ -338,6 +367,8 @@ $('dust').oninput=()=>{
   $('dustLevel').value=$('dust').value+'%';
   draw();
 };
+$('smoke').oninput=()=>{$('smokeLevel').value=$('smoke').value+'%';draw();};
+$('wind').oninput=()=>{$('windLevel').value=$('wind').value+' px/s';draw();};
 
 // Only decompress the requested experiment. Keep the selected run in memory.
 async function unpack(entry){
@@ -975,7 +1006,7 @@ function download(text,mime,extension){
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $('save').onclick=()=>{
-  if(data)download(JSON.stringify({...data,dust:+$('dust').value}),'application/json','.json');
+  if(data)download(JSON.stringify({...data,dust:+$('dust').value,smoke:+$('smoke').value,wind:+$('wind').value}),'application/json','.json');
 };
 let recorder=null, recording=false;
 const recordType=window.MediaRecorder && ctx.canvas.captureStream &&
@@ -1046,7 +1077,7 @@ function note(){
   for(const r of data.returns||[]){
     lines.push('',(r.tick/data.hz).toFixed(3)+' 秒で再衝突。接触面に垂直な速度 '+r.speed.toFixed(1)+' px/s。'+(r.failed?'追加破砕あり。':'追加破砕なし。'));
   }
-  lines.push('','## 再現条件','','```destruction-v1',JSON.stringify({...p,dust:+$('dust').value}),'```','',
+  lines.push('','## 再現条件','','```destruction-v1',JSON.stringify({...p,dust:+$('dust').value,smoke:+$('smoke').value,wind:+$('wind').value}),'```','',
     '映像用の2D簡易モデルです。実物の強度や疲労寿命を示す数値ではありません。','');
   return lines.join('\n');
 }
@@ -1100,10 +1131,15 @@ $('file').onchange=async e=>{
     const doc=JSON.parse(block?block[1]:text);
     const p=block?doc:doc.params;
     const amount=doc.dust ?? 100;
-    if(!Number.isInteger(amount) || amount<0 || amount>200 || amount%10)throw Error();
+    const smoke=doc.smoke ?? 100;
+    const wind=doc.wind ?? 0;
+    if([amount,smoke].some(v=>!Number.isInteger(v) || v<0 || v>200 || v%10))throw Error();
+    if(!Number.isInteger(wind) || wind < -100 || wind > 100 || wind%10)throw Error();
     if(restore(p)){
       $('dust').value=amount;
       $('dustLevel').value=amount+'%';
+      $('smoke').value=smoke;$('smokeLevel').value=smoke+'%';
+      $('wind').value=wind;$('windLevel').value=wind+' px/s';
       await run();
     }
   }catch{
