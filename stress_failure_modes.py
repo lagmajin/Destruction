@@ -25,6 +25,18 @@ def check(mode, params):
         elif mode == "thermal":
             if any(not 0 <= t <= 1 for t in frame["temperature"]):
                 raise ValueError("invalid temperature")
+        elif mode == "blast":
+            if any(not math.isfinite(v) for p in frame["positions"] for v in p):
+                raise ValueError("invalid position")
+            wave = frame.get("wave")
+            if wave and (not all(math.isfinite(x) for x in wave) or wave[2] < 0):
+                raise ValueError("invalid shock wave")
+        elif mode == "penetration":
+            if any(not math.isfinite(v) for p in frame["positions"] for v in p):
+                raise ValueError("invalid position")
+            tool = frame.get("tool")
+            if tool and (not all(math.isfinite(x) for x in tool) or tool[2] <= 0 or tool[4] not in (0, 1, 2)):
+                raise ValueError("invalid projectile state")
         elif any(not math.isfinite(a) for a in frame["angles"]):
             raise ValueError("invalid rotation")
     return len(previous) if mode != "combustion" else sum(s["ash"] for s in frames[-1]["segments"])
@@ -42,6 +54,8 @@ def cases(seed):
                           shock=rng.uniform(.5, 2), rate=rng.uniform(.2, 3))
     yield "combustion", dict(material=rng.choice(["wood", "paper"]), seed=seed,
                              side=rng.choice(["top", "bottom"]), exposure=rng.uniform(.5, 2))
+    yield "blast", dict(seed=seed, charge=rng.uniform(.5, 2.5), strength=rng.uniform(.5, 2))
+    yield "penetration", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
 
 
 if __name__ == "__main__":
@@ -61,4 +75,4 @@ if __name__ == "__main__":
             ranges[mode] = min(lo, value), max(hi, value)
         if (seed+1) % 500 == 0:
             print(seed+1, ranges, flush=True)
-    print("PASS", args.count*4, ranges)
+    print("PASS", args.count*6, ranges)

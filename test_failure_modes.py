@@ -90,6 +90,57 @@ class FailureModeTests(unittest.TestCase):
                     for (c0, a0), (c1, a1) in zip(old, new):
                         self.assertTrue(0 <= a0 <= a1 <= c1 <= 1 and c0 <= c1)
 
+    def test_blast_loading(self):
+        low = failure_playback("blast", charge=.3)
+        high = failure_playback("blast", charge=2.5)
+        self.assertEqual(low["mode"], "blast")
+        self.assertGreaterEqual(len(high["frames"][-1]["broken"]),
+                                len(low["frames"][-1]["broken"]))
+        for data in (low, high):
+            for a, b in zip(data["frames"], data["frames"][1:]):
+                self.assertLessEqual(set(a["broken"]), set(b["broken"]))
+                self.assertTrue(all(math.isfinite(v) for p in b["positions"] for v in p))
+            self.assertTrue(all(f["wave"][2] >= 0 for f in data["frames"]))
+        weak = failure_playback("blast", charge=1.6, strength=.5)
+        strong = failure_playback("blast", charge=1.6, strength=2.)
+        self.assertGreaterEqual(len(weak["frames"][-1]["broken"]),
+                                len(strong["frames"][-1]["broken"]))
+        self.assertEqual(failure_playback("blast", charge=1.2, seed=3)["frames"],
+                         failure_playback("blast", charge=1.2, seed=3)["frames"])
+
+    def test_blast_invalid(self):
+        for params in ({"charge": -1}, {"charge": 9}, {"strength": 0}, {"seed": 1.5},
+                       {"columns": 7}, {"unexpected": 1}):
+            with self.assertRaises(ValueError):
+                failure_playback("blast", **params)
+
+    def test_penetration_progress_and_perforation(self):
+        slow = failure_playback("penetration", speed=10, seed=7)
+        fast = failure_playback("penetration", speed=34, seed=7)
+        self.assertEqual(fast["mode"], "penetration")
+        fs, ff = slow["frames"], fast["frames"]
+        for a, b in zip(ff, ff[1:]):
+            self.assertLessEqual(set(a["broken"]), set(b["broken"]))
+            self.assertTrue(all(math.isfinite(v) for p in b["positions"] for v in p))
+            self.assertIn(b["tool"][4], (0, 1, 2))
+        self.assertEqual(ff[-1]["tool"][4], 1)  # high speed exits the back face
+        self.assertGreater(ff[-1]["tool"][3], 0)  # residual speed after perforation
+        self.assertGreaterEqual(ff[-1]["tool"][0], fs[-1]["tool"][0])
+        self.assertGreaterEqual(len(ff[-1]["broken"]), len(fs[-1]["broken"]))
+        weak = failure_playback("penetration", speed=24, strength=.5)
+        tough = failure_playback("penetration", speed=24, strength=2.)
+        self.assertGreaterEqual(len(weak["frames"][-1]["broken"]),
+                                len(tough["frames"][-1]["broken"]))
+        self.assertGreaterEqual(weak["frames"][-1]["tool"][3], tough["frames"][-1]["tool"][3])
+        self.assertEqual(failure_playback("penetration", speed=24, seed=3)["frames"],
+                         failure_playback("penetration", speed=24, seed=3)["frames"])
+
+    def test_penetration_invalid(self):
+        for params in ({"speed": 5}, {"speed": 50}, {"strength": 0}, {"seed": 1.5},
+                       {"columns": 7}, {"unexpected": 1}):
+            with self.assertRaises(ValueError):
+                failure_playback("penetration", **params)
+
     def test_invalid_inputs(self):
         for mode, params in (("unknown", {}), ("compression", {"strain": -1}),
                              ("torsion", {"turns": math.nan}), ("thermal", {"rate": 0}),

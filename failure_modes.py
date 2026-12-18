@@ -1,4 +1,4 @@
-"""Illustrative, normalized models for four material degradation modes."""
+"""Illustrative, normalized models for six material failure and loading modes."""
 
 import math
 import random
@@ -274,7 +274,224 @@ def combustion(*, exposure=1, side="top", material="paper", seed=7):
             "params": {"exposure": exposure, "side": side, "material": material, "seed": seed}}
 
 
-MODELS = {"compression": compression, "torsion": torsion, "thermal": thermal, "combustion": combustion}
+def blast(*, charge=1., strength=1., seed=7, columns=19, rows=12):
+    """Radial blast overpressure from an off-plate charge (normalized VFX load).
+
+    Node i is reached after t_arr=r_i/c. For tau=t-t_arr in [0, td] a Friedlander-like
+    positive pressure p_peak(r)(1-tau/td) exp(-a tau/td) pushes radially outward from the
+    charge and decays with stand-off (a bounded monotone stand-in for the
+    Hopkinson-Cranz scaled distance Z=r/W^(1/3), not a calibrated blast law). Differential
+    acceleration stretches bonds, which break at the same tensile strain limit as the
+    lattice. Debris is free (no grips or floor) and air drag damps the cloud; gravity and
+    floor impacts are left to the rigid-body Impact/lettering paths.
+    """
+    if not (.3 <= charge <= 3 and .5 <= strength <= 2 and type(seed) is int
+            and 0 <= seed <= 9999 and type(columns) is int and type(rows) is int
+            and 8 <= columns <= 50 and 6 <= rows <= 32):
+        raise ValueError("invalid blast parameters")
+    mesh = BrittleLattice(columns=columns, rows=rows, notch=0, speed=0, disorder=.18,
+                          seed=seed, strength=.065)
+    mesh.boundary.clear()  # free debris: no press platens or grips
+    bonds, dt = mesh.bonds, mesh.dt
+    xs = [p[0] for p in mesh.rest]
+    ys = [p[1] for p in mesh.rest]
+    xmin, xmax, ymin, ymax = min(xs), max(xs), min(ys), max(ys)
+    width, height = xmax-xmin, ymax-ymin
+    cx, cy = xmin-.55*height, (ymin+ymax)/2
+    shock_c, t_duration, alpha, p_scale, drag = 34., .16, 1.3, 260., .9
+    r0 = [math.hypot(rx-cx, ry-cy) for rx, ry in mesh.rest]
+    t_arr = [r/shock_c for r in r0]
+    t_cross = max(r0)/shock_c
+    r_ref = max(height, 1.)
+    frames, n = [], len(mesh.pos)
+    for tick in range(601):
+        t = tick*dt
+        if tick % 16 == 0:
+            front = shock_c*t
+            fade = max(0., 1.-max(0., t-t_cross)/.35)
+            frames.append({"positions": [[round(x, 3), round(y, 3)] for x, y in mesh.pos],
+                           "broken": [i for i, b in enumerate(bonds) if b.broken_at is not None],
+                           "strain": [round(max(0., min(1., b.strain/b.limit)), 3) for b in bonds],
+                           "wave": [round(cx, 3), round(cy, 3), round(front, 3), round(fade, 3)]})
+        if tick == 600:
+            break
+        forces = [[0., 0.] for _ in mesh.pos]
+        for i, b in enumerate(bonds):
+            if b.broken_at is not None:
+                continue
+            a, c = b.a, b.b
+            dx, dy = mesh.pos[c][0]-mesh.pos[a][0], mesh.pos[c][1]-mesh.pos[a][1]
+            length = math.hypot(dx, dy)
+            if length < 1e-9:
+                continue
+            b.strain = (length-b.length)/b.length
+            if b.strain >= b.limit*strength:
+                b.broken_at = tick+1
+                continue
+            nx, ny = dx/length, dy/length
+            rel = (mesh.vel[c][0]-mesh.vel[a][0])*nx + (mesh.vel[c][1]-mesh.vel[a][1])*ny
+            f = mesh.stiffness*(length-b.length) + mesh.damping*rel
+            fx, fy = f*nx, f*ny
+            forces[a][0] += fx
+            forces[a][1] += fy
+            forces[c][0] -= fx
+            forces[c][1] -= fy
+        for i, (px, py) in enumerate(mesh.pos):
+            tau = t-t_arr[i]
+            if 0. <= tau <= t_duration:
+                r = r0[i]
+                p_peak = p_scale*charge/(1.+(r/r_ref)**2)
+                fried = (1-tau/t_duration)*math.exp(-alpha*tau/t_duration)
+                p = p_peak*fried
+                dxn, dyn = px-cx, py-cy
+                d = math.hypot(dxn, dyn) or 1e-6
+                forces[i][0] += p*dxn/d
+                forces[i][1] += p*dyn/d
+        # Short-range repulsion keeps shock-compressed nodes from interpenetrating.
+        buckets = {}
+        for i, (x, y) in enumerate(mesh.pos):
+            cell = (math.floor(x), math.floor(y))
+            for gx in range(cell[0]-1, cell[0]+2):
+                for gy in range(cell[1]-1, cell[1]+2):
+                    for j in buckets.get((gx, gy), ()):
+                        dx, dy = x-mesh.pos[j][0], y-mesh.pos[j][1]
+                        d = math.hypot(dx, dy)
+                        if 1e-8 < d < .76:
+                            f = 1800*(.76-d)/d
+                            forces[i][0] += f*dx
+                            forces[i][1] += f*dy
+                            forces[j][0] -= f*dx
+                            forces[j][1] -= f*dy
+            buckets.setdefault(cell, []).append(i)
+        damp = math.exp(-drag*dt)
+        for i, (p, v, f) in enumerate(zip(mesh.pos, mesh.vel, forces)):
+            v[0] = (v[0]+f[0]*dt)*damp
+            v[1] = (v[1]+f[1]*dt)*damp
+            p[0] += v[0]*dt
+            p[1] += v[1]*dt
+    return {"mode": "blast", "frames": frames, "fps": 31.25,
+            "bonds": [{"a": b.a, "b": b.b, "nodes": b.seam_nodes} for b in bonds],
+            "rest": mesh.rest, "charge_center": [cx, cy],
+            "params": {"charge": charge, "strength": strength, "seed": seed,
+                       "columns": columns, "rows": rows}}
+
+
+def penetration(*, speed=24., strength=1., seed=7, columns=19, rows=12):
+    """Localized projectile/cutter perforation: swept contact, plug and residual speed.
+
+    Unlike blast's stationary radial overpressure, a compact nose of radius R travels
+    +x and shoves overlapped nodes forward/outward. Bonds under the swept nose are
+    severed (the cut/hole) and surrounding bonds tear by the tensile strain limit
+    (spall/plug). The projectile loses the x-impulse it delivers plus a fracture impulse
+    per severed bond scaled by material resistance; it arrests at vp=0 before the back
+    face or exits with residual vp. Normalized VFX model: no calibrated ballistic limit,
+    no floor/gravity; free impacts and stacking belong to the rigid Impact/lettering paths.
+    """
+    if not (8 <= speed <= 42 and .5 <= strength <= 2 and type(seed) is int
+            and 0 <= seed <= 9999 and type(columns) is int and type(rows) is int
+            and 8 <= columns <= 50 and 6 <= rows <= 32):
+        raise ValueError("invalid penetration parameters")
+    mesh = BrittleLattice(columns=columns, rows=rows, notch=0, speed=0, disorder=.18,
+                          seed=seed, strength=.065)
+    mesh.boundary.clear()
+    bonds, dt = mesh.bonds, mesh.dt
+    xs = [p[0] for p in mesh.rest]
+    ys = [p[1] for p in mesh.rest]
+    xmin, xmax, ymin, ymax = min(xs), max(xs), min(ys), max(ys)
+    cy = (ymin+ymax)/2
+    R, Fc, M, j_cut, drag, influence = 1.15, 260., 60., 6., .9, 1.15*1.7
+    px, py, vp, state = xmin-R-1., cy, float(speed), 0
+
+    def tool():
+        return [round(px, 3), round(py, 3), R, round(max(0., vp), 3), state]
+
+    frames = []
+    for tick in range(701):
+        if tick % 16 == 0:
+            frames.append({"positions": [[round(x, 3), round(y, 3)] for x, y in mesh.pos],
+                           "broken": [i for i, b in enumerate(bonds) if b.broken_at is not None],
+                           "strain": [round(max(0., min(1., b.strain/b.limit)), 3) for b in bonds],
+                           "tool": tool()})
+        if tick == 700:
+            break
+        forces = [[0., 0.] for _ in mesh.pos]
+        cut, reaction = 0, 0.
+        for i, b in enumerate(bonds):
+            if b.broken_at is not None:
+                continue
+            a, c = b.a, b.b
+            pa, pc = mesh.pos[a], mesh.pos[c]
+            dx, dy = pc[0]-pa[0], pc[1]-pa[1]
+            length = math.hypot(dx, dy)
+            if length < 1e-9:
+                continue
+            b.strain = (length-b.length)/b.length
+            mx, my = (pa[0]+pc[0])/2, (pa[1]+pc[1])/2
+            if state == 0 and math.hypot(mx-px, my-py) < R*.95:
+                b.broken_at = tick+1  # swept nose severs the bond: the cut / plug path
+                cut += 1
+                continue
+            if b.strain >= b.limit*strength:
+                b.broken_at = tick+1  # surrounding tensile tear / spall
+                continue
+            nx, ny = dx/length, dy/length
+            rel = (mesh.vel[c][0]-mesh.vel[a][0])*nx + (mesh.vel[c][1]-mesh.vel[a][1])*ny
+            f = mesh.stiffness*(length-b.length) + mesh.damping*rel
+            fx, fy = f*nx, f*ny
+            forces[a][0] += fx
+            forces[a][1] += fy
+            forces[c][0] -= fx
+            forces[c][1] -= fy
+        if state == 0:
+            for i, (x, y) in enumerate(mesh.pos):
+                dxn, dyn = x-px, y-py
+                d = math.hypot(dxn, dyn)
+                if d < influence and d > 1e-6:
+                    w = 1-d/influence
+                    nx, ny = dxn/d, dyn/d
+                    ux, uy = .75+nx*.5, ny*.6
+                    mag = math.hypot(ux, uy) or 1.
+                    fx, fy = Fc*w*ux/mag, Fc*w*uy/mag
+                    forces[i][0] += fx
+                    forces[i][1] += fy
+                    reaction += fx
+            # x-impulse delivered to the nodes plus toughness-scaled fracture impulse
+            vp -= (reaction*dt + cut*j_cut*strength)/M
+            px += vp*dt
+            if vp <= 0:
+                vp, state = 0., 2      # arrested before the back face
+            elif px > xmax+R:
+                state = 1               # perforated: nose exits the back face
+        buckets = {}
+        for i, (x, y) in enumerate(mesh.pos):
+            cell = (math.floor(x), math.floor(y))
+            for gx in range(cell[0]-1, cell[0]+2):
+                for gy in range(cell[1]-1, cell[1]+2):
+                    for j in buckets.get((gx, gy), ()):
+                        dx, dy = x-mesh.pos[j][0], y-mesh.pos[j][1]
+                        d = math.hypot(dx, dy)
+                        if 1e-8 < d < .76:
+                            f = 1800*(.76-d)/d
+                            forces[i][0] += f*dx
+                            forces[i][1] += f*dy
+                            forces[j][0] -= f*dx
+                            forces[j][1] -= f*dy
+            buckets.setdefault(cell, []).append(i)
+        damp = math.exp(-drag*dt)
+        for i, (p, v, f) in enumerate(zip(mesh.pos, mesh.vel, forces)):
+            v[0] = (v[0]+f[0]*dt)*damp
+            v[1] = (v[1]+f[1]*dt)*damp
+            p[0] += v[0]*dt
+            p[1] += v[1]*dt
+    return {"mode": "penetration", "frames": frames, "fps": 31.25,
+            "bonds": [{"a": b.a, "b": b.b, "nodes": b.seam_nodes} for b in bonds],
+            "rest": mesh.rest,
+            "params": {"speed": speed, "strength": strength, "seed": seed,
+                       "columns": columns, "rows": rows}}
+
+
+MODELS = {"compression": compression, "torsion": torsion, "thermal": thermal,
+          "combustion": combustion, "blast": blast, "penetration": penetration}
 
 
 def failure_playback(mode, **params):
