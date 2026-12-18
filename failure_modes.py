@@ -1,4 +1,4 @@
-"""Illustrative, normalized models for eight material failure and loading modes."""
+"""Illustrative, normalized models for nine material failure and loading modes."""
 
 import math
 import random
@@ -678,9 +678,14 @@ def flow(*, speed=24., strength=1., seed=7, columns=19, rows=12):
                        "columns": columns, "rows": rows}}
 
 
+def seismic(*, amplitude=.9, freq=1.2, seed=7):
+    from seismic_sim import seismic_playback
+    return seismic_playback(amplitude=amplitude, freq=freq, seed=seed)
+
+
 MODELS = {"compression": compression, "torsion": torsion, "thermal": thermal,
           "combustion": combustion, "blast": blast, "penetration": penetration,
-          "terrain": terrain, "flow": flow}
+          "terrain": terrain, "flow": flow, "seismic": seismic}
 
 
 def failure_playback(mode, **params):

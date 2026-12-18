@@ -48,6 +48,13 @@ def check(mode, params):
         elif mode == "flow":
             if any(not math.isfinite(v) for p in frame["positions"] for v in p):
                 raise ValueError("invalid flow position")
+        elif mode == "seismic":
+            if any(not math.isfinite(v) for p in frame["positions"] for v in p):
+                raise ValueError("invalid position")
+            if not all(math.isfinite(x) for b in frame.get("boxes", []) for x in b):
+                raise ValueError("invalid block pose")
+            if not all(math.isfinite(x) for x in frame.get("table", [])):
+                raise ValueError("invalid table motion")
         elif any(not math.isfinite(a) for a in frame["angles"]):
             raise ValueError("invalid rotation")
     return len(previous) if mode != "combustion" else sum(s["ash"] for s in frames[-1]["segments"])
@@ -69,6 +76,7 @@ def cases(seed):
     yield "penetration", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
     yield "terrain", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
     yield "flow", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
+    yield "seismic", dict(seed=seed, amplitude=rng.uniform(.2, 2.5))
 
 
 if __name__ == "__main__":
@@ -88,4 +96,4 @@ if __name__ == "__main__":
             ranges[mode] = min(lo, value), max(hi, value)
         if (seed+1) % 500 == 0:
             print(seed+1, ranges, flush=True)
-    print("PASS", args.count*8, ranges)
+    print("PASS", args.count*9, ranges)

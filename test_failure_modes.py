@@ -194,6 +194,29 @@ class FailureModeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 failure_playback("flow", **params)
 
+    def test_seismic_shake_table(self):
+        quiet = failure_playback("seismic", amplitude=.3, seed=7)
+        strong = failure_playback("seismic", amplitude=2.5, seed=7)
+        self.assertEqual(strong["mode"], "seismic")
+        for data in (quiet, strong):
+            frames = data["frames"]
+            prev = set()
+            for a, b in zip(frames, frames[1:]):
+                self.assertLessEqual(set(a["broken"]), set(b["broken"]))
+                self.assertTrue(all(math.isfinite(v) for p in b["positions"] for v in p))
+                self.assertTrue(all(math.isfinite(x) for bx in b["boxes"] for x in bx))
+            self.assertEqual(frames[-1]["broken"], sorted(frames[-1]["broken"]))
+        self.assertEqual(len(quiet["frames"][-1]["broken"]), 0)
+        self.assertGreater(len(strong["frames"][-1]["broken"]), 0)
+        self.assertEqual(failure_playback("seismic", amplitude=1.2, seed=3)["frames"],
+                         failure_playback("seismic", amplitude=1.2, seed=3)["frames"])
+
+    def test_seismic_invalid(self):
+        for params in ({"amplitude": .05}, {"amplitude": 9}, {"freq": 0},
+                       {"seed": 1.5}, {"unexpected": 1}):
+            with self.assertRaises(ValueError):
+                failure_playback("seismic", **params)
+
     def test_invalid_inputs(self):
         for mode, params in (("unknown", {}), ("compression", {"strain": -1}),
                              ("torsion", {"turns": math.nan}), ("thermal", {"rate": 0}),

@@ -1,4 +1,4 @@
-"""Optional Playwright check for the eight material failure experiments."""
+"""Optional Playwright check for the nine material failure experiments."""
 
 import argparse
 
@@ -11,7 +11,7 @@ def check(browser, base):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(base)
     page.click("#failureLink")
-    for mode in ("compression", "torsion", "thermal", "combustion", "blast", "penetration", "terrain", "flow"):
+    for mode in ("compression", "torsion", "thermal", "combustion", "blast", "penetration", "terrain", "flow", "seismic"):
         if mode != "compression":
             page.select_option("#mode", mode)
         page.wait_for_function("(m)=>data && data.mode===m && !$('run').disabled", arg=mode)
