@@ -31,7 +31,7 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <label for="pulse">パルス速度 <output id="pulseOut"></output></label><input id="pulse" type="range" min="0" max="12" step=".5" value="12">
 <label for="pulse_x">パルス位置 <output id="pulse_xOut"></output></label><input id="pulse_x" type="range" min="0" max="1" step=".01" value=".28">
 <h3>方向による強度差</h3>
-<div class="row"><button id="isotropic">等方</button><button id="wood">木目の例</button></div>
+<div class="row"><button id="isotropic">等方</button><button id="wood">木目の例</button><button id="paper">紙の破断</button></div>
 <label for="grain_angle">繊維角度 <output id="grain_angleOut"></output></label><input id="grain_angle" type="range" min="0" max="180" step="5" value="0">
 <label for="strength_ratio">破断ひずみの方向比 <output id="strength_ratioOut"></output></label><input id="strength_ratio" type="range" min="1" max="4" step=".1" value="1">
 <label for="stiffness_ratio">剛性の方向比 <output id="stiffness_ratioOut"></output></label><input id="stiffness_ratio" type="range" min="1" max="4" step=".1" value="1">
@@ -48,8 +48,12 @@ function loadingMode(){const pulse=$('loading').value==='pulse';
  for(const id of ['speed','load_time'])$(id).disabled=pulse;
  for(const id of ['pulse','pulse_x'])$(id).disabled=!pulse;}
 $('loading').onchange=loadingMode;loadingMode();
-$('isotropic').onclick=()=>{$('strength_ratio').value=1;$('stiffness_ratio').value=1;labels();};
-$('wood').onclick=()=>{$('strength_ratio').value=3;$('stiffness_ratio').value=2.5;labels();};
+$('isotropic').onclick=()=>{window.paper=false;$('strength_ratio').value=1;$('stiffness_ratio').value=1;labels();};
+$('wood').onclick=()=>{window.paper=false;$('strength_ratio').value=3;$('stiffness_ratio').value=2.5;labels();};
+$('paper').onclick=()=>{window.paper=true;$('loading').value='grips';loadingMode();
+ $('notch').value=.22;$('twin').checked=false;$('speed').value=.30;$('strength').value=.075;
+ $('disorder').value=.15;$('load_time').value=1.4;$('grain_angle').value=0;
+ $('strength_ratio').value=1;$('stiffness_ratio').value=1;$('heat').checked=false;labels();run();};
 function draw(){if(!data)return;const f=data.frames[index],scale=33;
  const project=p=>[92+p[0]*scale,505-p[1]*scale];
  const point=nodes=>project([0,1].map(k=>nodes.reduce((s,i)=>s+f.positions[i][k],0)/nodes.length));
@@ -59,7 +63,7 @@ function draw(){if(!data)return;const f=data.frames[index],scale=33;
  for(const [i,b] of data.bonds.entries()){
   if(broken.has(i))continue;
   const heat=$('heat').checked?f.strain[i]:0;
-  ctx.strokeStyle=heat>0? `hsla(${205-175*heat},75%,${38+23*heat}%,.75)` : '#294052';
+  ctx.strokeStyle=heat>0? `hsla(${205-175*heat},75%,${38+23*heat}%,.75)` : (window.paper?'#d3c7ad':'#294052');
   ctx.lineWidth=.8;line(project(f.positions[b.a]),project(f.positions[b.b]));
  }
  for(const i of f.broken){const b=data.bonds[i],p=b.nodes.map(point);

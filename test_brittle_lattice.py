@@ -73,6 +73,25 @@ class BrittleLatticeTests(unittest.TestCase):
         self.assertEqual(data["frames"][0]["broken"], data["frames"][-1]["broken"])
         self.assertEqual(data["events"]["joins"], [])
 
+    def test_paper_tear_preset(self):
+        # Edge notch + slow grip + paper-like toughness gives a controlled
+        # progressive tear from the slit tip, not glass-like shattering.
+        data = brittle_playback(notch=.22, speed=.30, strength=.075, disorder=.15,
+                                load_time=1.4, seed=7)
+        frames = data["frames"]
+        self.assertEqual(len(frames), 51)
+        initial = set(frames[0]["broken"])
+        self.assertTrue(initial)
+        previous = initial
+        for frame in frames[1:]:
+            current = set(frame["broken"])
+            self.assertLessEqual(previous, current)
+            self.assertTrue(all(math.isfinite(v) for p in frame["positions"] for v in p))
+            previous = current
+        final = frames[-1]["broken"]
+        self.assertGreater(len(final), len(initial))  # tear advances from the notch
+        self.assertLess(len(final), 80)              # single tear path, not shatter
+
     def test_local_pulse_momentum_and_sampling(self):
         sim = BrittleLattice(loading="pulse", pulse=12, pulse_x=.28)
         self.assertFalse(sim.boundary)

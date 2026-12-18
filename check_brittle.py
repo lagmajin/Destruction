@@ -33,6 +33,9 @@ def check(browser, base):
     page.click("#run")
     page.wait_for_function("data.params.loading==='pulse' && !$('run').disabled", timeout=60000)
     assert page.evaluate("data.frames.length>51 && data.frames[1].time===0.004")
+    page.click("#paper")
+    page.wait_for_function("data && data.params.strength===0.075 && data.params.notch===0.22 && data.params.loading==='grips' && !$('run').disabled", timeout=60000)
+    assert page.evaluate("data.frames[50].broken.length > data.frames[0].broken.length")
     assert not errors, errors
     page.close()
 
