@@ -23,7 +23,7 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <canvas id="layers" width="1000" height="150" aria-label="炭化と灰化の断面"></canvas>
 <p>薄茶は未変化、黒は炭化、灰色は灰化を示します。</p></div></div></section>
 <aside><h2>実験条件</h2><label for="mode">破壊の種類</label>
-<select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option><option value="blast">爆風・衝撃波</option><option value="penetration">貫通・穴あけ</option><option value="terrain">地盤・砂への着弾</option></select>
+<select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option><option value="blast">爆風・衝撃波</option><option value="penetration">貫通・穴あけ</option><option value="terrain">地盤・砂への着弾</option><option value="flow">風/水流</option></select>
 <div id="options"></div><label id="stressOption" hidden>引張指標を表示<input id="stressView" type="checkbox"></label>
 <button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
 <script>
@@ -43,7 +43,9 @@ const configs={
  penetration:{text:'高速の弾/刃が局所的に板を貫通し、穴・栓・剥離と残速を生む接触載荷です。爆風の面的過圧とは異なり、移動する接触子が通った跡を破断します。',fields:[
   ['speed','衝突速度',8,42,1,24],['strength','材料の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]},
  terrain:{text:'砂や土の地盤への着弾です。貫入抵抗で減速し、クレーター・リムと噴出粒子を描きます。弾道の近似で、実際の土質定数や流体は扱いません。',fields:[
-  ['speed','衝突速度',8,42,1,24],['strength','地盤の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]}
+  ['speed','衝突速度',8,42,1,24],['strength','地盤の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]},
+ flow:{text:'風や水流の速度場を破片に連成させます。相対速度に効く二次抵抗と揚力で、破片が流れに巻き込まれて運ばれます。映像用の正規化モデルで、実流体の浮力・密度・構造への力積計算や pymunk 剛体の replay 配線とは別の独立実験です。',fields:[
+  ['speed','流速',8,42,1,24],['strength','流体の連成倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]}
 };
 let data=null,index=0,playing=false,last=0,fields=[],request=0;
 function drawCurve(){const c=$('curve');c.hidden=!data||data.mode!=='compression';if(c.hidden)return;
@@ -120,6 +122,16 @@ function draw(){drawCurve();drawLayers();ctx.fillStyle='#0a121e';ctx.fillRect(0,
   ctx.fillStyle=js===1?'#8a97a5':'#9fd8ff';ctx.beginPath();ctx.arc(cx,cy,Math.max(2,jr*s),0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#0a121e';ctx.lineWidth=2;ctx.stroke();
   stats='貫入深さ '+Math.max(0,jy-bd.H0).toFixed(1)+' / '+(js===1?'停止':'貫入中 速度 '+jv.toFixed(1));
+ }else if(data.mode==='flow'){
+  const s=26,P=([x,y])=>[500+(x-6.6)*s,300+(y-4.76)*s],U=data.params.speed;
+  ctx.strokeStyle='rgba(159,216,255,.35)';ctx.lineWidth=1;
+  for(let r=0;r<14;r++){const y=40+r*38,off=(index*U*.9+r*137)%1080,x0=-80+off;
+   ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+26+U*1.4,y);ctx.stroke();}
+  const p=f.positions.map(P),broken=new Set(f.broken);
+  for(const [i,b] of data.bonds.entries())if(!broken.has(i))line(p[b.a],p[b.b],'#315166',.8);
+  for(const i of f.broken){const nodes=data.bonds[i].nodes;
+   const q=nodes.map(n=>[0,1].map(k=>n.reduce((s,j)=>s+p[j][k],0)/n.length));line(q[0],q[1],'#ffac65',2.5);}
+  stats='破断 '+f.broken.length+' / 流速 '+U;
  }else if(data.mode==='torsion'){
   const n=f.angles.length,broken=new Set(f.broken);
   function ring(i,j){const theta=j*Math.PI/6+f.angles[i],gap=f.broken.filter(b=>b<i).length*12,r=data.radii[i];

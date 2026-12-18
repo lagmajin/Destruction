@@ -1,4 +1,4 @@
-"""Illustrative, normalized models for seven material failure and loading modes."""
+"""Illustrative, normalized models for eight material failure and loading modes."""
 
 import math
 import random
@@ -577,9 +577,110 @@ def terrain(*, speed=24., strength=1., seed=7):
             "params": {"speed": speed, "strength": strength, "seed": seed}}
 
 
+def flow(*, speed=24., strength=1., seed=7, columns=19, rows=12):
+    """Sustained wind/current coupling on a free debris cloud (normalized VFX).
+
+    Unlike blast's one-shot radial overpressure, each fragment is continuously coupled
+    to a prescribed fluid velocity field u(x,y,t) (a sheared, gusting stream) through
+    relative quadratic drag F=k|u-v|(u-v), plus a small aerodynamic lift perpendicular
+    to the relative flow. k scales with fluid density / coupling strength (the isolated
+    analogue of the rigid-body drag_k path, not the pymunk replay wiring). Free nodes
+    carry their own inertia; there is no prescribed moving boundary or bearing floor, so
+    the relative force relaxes as fragments entrain and cannot drive terminal sink.
+    VFX-oriented: no calibrated wind/water load, buoyancy or two-way fluid solve.
+    """
+    if not (8 <= speed <= 42 and .5 <= strength <= 2 and type(seed) is int
+            and 0 <= seed <= 9999 and type(columns) is int and type(rows) is int
+            and 8 <= columns <= 50 and 6 <= rows <= 32):
+        raise ValueError("invalid flow parameters")
+    mesh = BrittleLattice(columns=columns, rows=rows, notch=0, speed=0, disorder=.18,
+                          seed=seed, strength=.065)
+    mesh.boundary.clear()
+    bonds, dt = mesh.bonds, mesh.dt
+    pos, vel, rest = mesh.pos, mesh.vel, mesh.rest
+    ys = [p[1] for p in rest]
+    ymin, ymax = min(ys), max(ys)
+    height = max(ymax-ymin, 1.)
+    k0, drag = .05, .9
+    frames = []
+
+    def field(x, y, t):
+        profile = .55 + .45*max(0., min(1., (y-ymin)/height))
+        gust = 1. + .18*math.sin(1.3*t + y*.35)
+        return speed*profile*gust
+
+    for tick in range(701):
+        t = tick*dt
+        if tick % 16 == 0:
+            frames.append({"positions": [[round(x, 3), round(y, 3)] for x, y in pos],
+                           "broken": [i for i, b in enumerate(bonds) if b.broken_at is not None],
+                           "strain": [round(max(0., min(1., b.strain/b.limit)), 3) for b in bonds]})
+        if tick == 700:
+            break
+        forces = [[0., 0.] for _ in pos]
+        for i, b in enumerate(bonds):
+            if b.broken_at is not None:
+                continue
+            a, c = b.a, b.b
+            pa, pc = pos[a], pos[c]
+            dx, dy = pc[0]-pa[0], pc[1]-pa[1]
+            length = math.hypot(dx, dy)
+            if length < 1e-9:
+                continue
+            b.strain = (length-b.length)/b.length
+            if b.strain >= b.limit:
+                b.broken_at = tick+1
+                continue
+            nx, ny = dx/length, dy/length
+            rel = (vel[c][0]-vel[a][0])*nx + (vel[c][1]-vel[a][1])*ny
+            f = mesh.stiffness*(length-b.length) + mesh.damping*rel
+            fx, fy = f*nx, f*ny
+            forces[a][0] += fx
+            forces[a][1] += fy
+            forces[c][0] -= fx
+            forces[c][1] -= fy
+        k = k0*strength
+        for i, (x, y) in enumerate(pos):
+            vx, vy = vel[i]
+            ux = field(x, y, t)
+            wx, wy = ux-vx, -vy
+            wspeed = math.hypot(wx, wy)
+            if wspeed > 1e-6:
+                fd = k*wspeed
+                forces[i][0] += fd*wx
+                forces[i][1] += fd*wy
+                forces[i][1] -= .15*k*wspeed*abs(wx)  # small upwind lift (-y)
+        buckets = {}
+        for i, (x, y) in enumerate(pos):
+            cell = (math.floor(x), math.floor(y))
+            for gx in range(cell[0]-1, cell[0]+2):
+                for gy in range(cell[1]-1, cell[1]+2):
+                    for j in buckets.get((gx, gy), ()):
+                        dx, dy = x-pos[j][0], y-pos[j][1]
+                        d = math.hypot(dx, dy)
+                        if 1e-8 < d < .76:
+                            f = 1800*(.76-d)/d
+                            forces[i][0] += f*dx
+                            forces[i][1] += f*dy
+                            forces[j][0] -= f*dx
+                            forces[j][1] -= f*dy
+            buckets.setdefault(cell, []).append(i)
+        damp = math.exp(-drag*dt)
+        for i, (p, v, f) in enumerate(zip(pos, vel, forces)):
+            v[0] = (v[0]+f[0]*dt)*damp
+            v[1] = (v[1]+f[1]*dt)*damp
+            p[0] += v[0]*dt
+            p[1] += v[1]*dt
+    return {"mode": "flow", "frames": frames, "fps": 31.25,
+            "bonds": [{"a": b.a, "b": b.b, "nodes": b.seam_nodes} for b in bonds],
+            "rest": rest,
+            "params": {"speed": speed, "strength": strength, "seed": seed,
+                       "columns": columns, "rows": rows}}
+
+
 MODELS = {"compression": compression, "torsion": torsion, "thermal": thermal,
           "combustion": combustion, "blast": blast, "penetration": penetration,
-          "terrain": terrain}
+          "terrain": terrain, "flow": flow}
 
 
 def failure_playback(mode, **params):

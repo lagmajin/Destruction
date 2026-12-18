@@ -167,6 +167,33 @@ class FailureModeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 failure_playback("terrain", **params)
 
+    def test_flow_entrainment(self):
+        low = failure_playback("flow", speed=10, seed=7)
+        high = failure_playback("flow", speed=34, seed=7)
+        self.assertEqual(high["mode"], "flow")
+
+        def drift(d):
+            last, rest = d["frames"][-1], d["rest"]
+            return sum(p[0]-r[0] for p, r in zip(last["positions"], rest))/len(rest)
+
+        for data in (low, high):
+            frames = data["frames"]
+            for a, b in zip(frames, frames[1:]):
+                self.assertLessEqual(set(a["broken"]), set(b["broken"]))
+                self.assertTrue(all(math.isfinite(v) for p in b["positions"] for v in p))
+        self.assertGreater(drift(high), drift(low))
+        weak = failure_playback("flow", speed=24, strength=.5)
+        strong = failure_playback("flow", speed=24, strength=2.)
+        self.assertGreaterEqual(drift(strong), drift(weak))
+        self.assertEqual(failure_playback("flow", speed=24, seed=3)["frames"],
+                         failure_playback("flow", speed=24, seed=3)["frames"])
+
+    def test_flow_invalid(self):
+        for params in ({"speed": 5}, {"speed": 50}, {"strength": 0}, {"seed": 1.5},
+                       {"columns": 7}, {"unexpected": 1}):
+            with self.assertRaises(ValueError):
+                failure_playback("flow", **params)
+
     def test_invalid_inputs(self):
         for mode, params in (("unknown", {}), ("compression", {"strain": -1}),
                              ("torsion", {"turns": math.nan}), ("thermal", {"rate": 0}),
