@@ -1,0 +1,35 @@
+#!/bin/sh
+# Shared pre-push guard for the Destruction repository.
+# Blocks force-pushes (non-fast-forward updates) and deletion of main.
+# Normal fast-forward pushes to main and all pushes to other branches pass.
+# Enable once per clone:  git config core.hooksPath githooks
+remote="$1"
+url="$2"
+z40=0000000000000000000000000000000000000000
+main_ref=refs/heads/main
+
+while read local_ref local_oid remote_ref remote_oid; do
+  [ "$remote_ref" = "$main_ref" ] || continue
+
+  if [ "$local_oid" = "$z40" ]; then
+    echo "pre-push: deleting branch main is prohibited." >&2
+    exit 1
+  fi
+
+  # New remote ref: nothing to overwrite.
+  if [ "$remote_oid" = "$z40" ]; then
+    continue
+  fi
+
+  # Fast-forward when the current remote tip is an ancestor of the pushed commit.
+  if git merge-base --is-ancestor "$remote_oid" "$local_oid" 2>/dev/null; then
+    continue
+  fi
+
+  echo "pre-push: force-push to main is prohibited (non-fast-forward $remote_oid -> $local_oid)." >&2
+  echo "pre-push: normal fast-forward pushes are allowed; do not bypass with --no-verify." >&2
+  echo "pre-push: rewrite history on another branch, or obtain explicit admin approval." >&2
+  exit 1
+done
+
+exit 0

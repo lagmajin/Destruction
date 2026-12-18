@@ -13,3 +13,10 @@
 - 文字破砕は `lettering.html` 単体で動きます。文字片同士と床との剛体衝突は `lettering.html` 内で120フレーム分を事前計算し、設定で従来の演出軌道にも切り替えられます。
 - 物理は `impact.py`、板の亀裂は `fracture.py`、二次破砕は `secondary.py`、球のひびは `ball_damage.py` にあります。
 - Python 3.12 で `python -m pip install -r requirements.txt`、`python lab.py` で起動、`python -m unittest -q` で検証できます。ブラウザ確認手順は README.md を参照してください。
+
+## Git
+
+- `main` への force push（`--force` / `--force-with-lease` を含む非 fast-forward 更新）と `main` ブランチの削除を禁止します。通常の fast-forward push はそのまま許可します。
+- 共有 pre-push フック `githooks/pre-push` がこの規則をローカルでも拒否します。clone 後に一度だけ有効化してください: `git config core.hooksPath githooks`
+- フックを `--no-verify` で迂回しないでください。やむを得ず履歴を書き換える場合は main ではなく別ブランチで行い、リモートの branch protection / ruleset（GitHub: Settings → Rules / Branches）の管理者変更には明示的な合意と記録を残します。
+- リモート側でも `main` の ruleset / branch protection で force push と削除を無効化します（サーバ側の強制）。

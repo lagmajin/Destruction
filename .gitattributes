@@ -1,1 +1,2 @@
 replay.html -diff linguist-generated=true
+githooks/pre-push text eol=lf
