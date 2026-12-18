@@ -141,6 +141,32 @@ class FailureModeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 failure_playback("penetration", **params)
 
+    def test_terrain_penetration_and_arrest(self):
+        shallow = failure_playback("terrain", speed=10, seed=7)
+        deep = failure_playback("terrain", speed=34, seed=7)
+        self.assertEqual(deep["mode"], "terrain")
+        for data in (shallow, deep):
+            frames = data["frames"]
+            for a, b in zip(frames, frames[1:]):
+                self.assertLessEqual(set(a["broken"]), set(b["broken"]))
+                self.assertTrue(all(math.isfinite(v) for v in b["projectile"]))
+                self.assertTrue(all(math.isfinite(h) for h in b["surface"]))
+            self.assertEqual(frames[-1]["projectile"][4], 1)  # arrested in the bed
+        self.assertGreaterEqual(deep["frames"][-1]["projectile"][1],
+                                shallow["frames"][-1]["projectile"][1])
+        weak = failure_playback("terrain", speed=30, strength=.5)
+        strong = failure_playback("terrain", speed=30, strength=2.)
+        self.assertGreaterEqual(weak["frames"][-1]["projectile"][1],
+                                strong["frames"][-1]["projectile"][1])
+        self.assertEqual(failure_playback("terrain", speed=24, seed=3)["frames"],
+                         failure_playback("terrain", speed=24, seed=3)["frames"])
+
+    def test_terrain_invalid(self):
+        for params in ({"speed": 5}, {"speed": 50}, {"strength": 0}, {"seed": 1.5},
+                       {"unexpected": 1}):
+            with self.assertRaises(ValueError):
+                failure_playback("terrain", **params)
+
     def test_invalid_inputs(self):
         for mode, params in (("unknown", {}), ("compression", {"strain": -1}),
                              ("torsion", {"turns": math.nan}), ("thermal", {"rate": 0}),

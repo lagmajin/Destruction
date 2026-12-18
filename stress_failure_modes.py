@@ -37,6 +37,14 @@ def check(mode, params):
             tool = frame.get("tool")
             if tool and (not all(math.isfinite(x) for x in tool) or tool[2] <= 0 or tool[4] not in (0, 1, 2)):
                 raise ValueError("invalid projectile state")
+        elif mode == "terrain":
+            proj = frame.get("projectile")
+            if proj and (not all(math.isfinite(x) for x in proj) or proj[2] <= 0 or proj[4] not in (0, 1)):
+                raise ValueError("invalid terrain projectile")
+            if any(not math.isfinite(h) for h in frame.get("surface", [])):
+                raise ValueError("invalid bed surface")
+            if any(not math.isfinite(x) for e in frame.get("ejecta", []) for x in e):
+                raise ValueError("invalid ejecta")
         elif any(not math.isfinite(a) for a in frame["angles"]):
             raise ValueError("invalid rotation")
     return len(previous) if mode != "combustion" else sum(s["ash"] for s in frames[-1]["segments"])
@@ -56,6 +64,7 @@ def cases(seed):
                              side=rng.choice(["top", "bottom"]), exposure=rng.uniform(.5, 2))
     yield "blast", dict(seed=seed, charge=rng.uniform(.5, 2.5), strength=rng.uniform(.5, 2))
     yield "penetration", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
+    yield "terrain", dict(seed=seed, speed=rng.uniform(10, 38), strength=rng.uniform(.5, 2))
 
 
 if __name__ == "__main__":
@@ -75,4 +84,4 @@ if __name__ == "__main__":
             ranges[mode] = min(lo, value), max(hi, value)
         if (seed+1) % 500 == 0:
             print(seed+1, ranges, flush=True)
-    print("PASS", args.count*6, ranges)
+    print("PASS", args.count*7, ranges)

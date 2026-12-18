@@ -1,4 +1,4 @@
-"""Illustrative, normalized models for six material failure and loading modes."""
+"""Illustrative, normalized models for seven material failure and loading modes."""
 
 import math
 import random
@@ -490,8 +490,96 @@ def penetration(*, speed=24., strength=1., seed=7, columns=19, rows=12):
                        "columns": columns, "rows": rows}}
 
 
+def terrain(*, speed=24., strength=1., seed=7):
+    """Granular-bed impact: Poncelet penetration, persistent crater and ejecta.
+
+    Side-view heightfield of sand/soil. A round impactor falls onto a flat bed and is
+    decelerated by a quasi-static bearing term plus an inertial v^2 granular drag (the
+    Poncelet form, with resistance scaled by bed strength/density). Displaced material
+    deepens a persistent bowl, raises a rim and feeds deterministic ballistic ejecta.
+    Normalized VFX model: no calibrated soil parameters, pore fluid or real crater
+    scaling; an impact/penetration analogue, not a geotechnical prediction.
+    """
+    if not (8 <= speed <= 42 and .5 <= strength <= 2 and type(seed) is int
+            and 0 <= seed <= 9999):
+        raise ValueError("invalid terrain parameters")
+    rng = random.Random(seed)
+    dt = .002
+    H0, x0, x1, ncol = 6.0, 0.0, 19.0, 41
+    dx = (x1-x0)/(ncol-1)
+    xs = [x0+i*dx for i in range(ncol)]
+    surface = [H0]*ncol
+    deep = [0.0]*ncol
+    rim = [0.0]*ncol
+    g, R, M = 30., 1.1, 60.
+    a0, b = 72., .08
+    px, py, vy = (x0+x1)/2, .5, float(speed)
+    state, pen = 0, 0.0
+    ejecta = []
+
+    def bed_at(x):
+        f = max(0., min(ncol-1.001, (x-x0)/dx))
+        i = int(f)
+        frac = f-i
+        return surface[i]*(1-frac)+surface[i+1]*frac
+
+    frames = []
+    for tick in range(901):
+        if tick % 16 == 0:
+            frames.append({"projectile": [round(px, 3), round(py, 3), R, round(max(0., vy), 3), state],
+                           "surface": [round(h, 3) for h in surface],
+                           "ejecta": [[round(e[0], 3), round(e[1], 3)] for e in ejecta if e[4] > 0],
+                           "broken": []})
+        if tick == 900:
+            break
+        if state == 0:
+            vy += g*dt
+            # Granular resistance stays engaged from first surface touch until arrest;
+            # the visual crater floor follows the nose, so force contact is latched on
+            # the original surface H0 plus accumulated penetration, not the interpolated bed.
+            penetrating = py+R >= H0 or pen > 0.
+            if penetrating:
+                v = max(vy, 0.)
+                vy -= strength*(a0+b*v*v)*dt
+                pen = max(pen, py+R-H0)
+                for i, x in enumerate(xs):
+                    d = x-px
+                    bowl = pen*math.exp(-(d/1.6)**2)
+                    edge = abs(d)-R*1.35
+                    bulge = .55*pen*math.exp(-(edge/.8)**2) if edge > -1.2 else 0.
+                    if bowl > deep[i]:
+                        deep[i] = bowl
+                    if bulge > rim[i]:
+                        rim[i] = bulge
+                    surface[i] = H0+deep[i]-rim[i]
+                for _ in range(min(int(v*dt*60*strength), 6)):
+                    side = 1 if rng.random() < .5 else -1
+                    ejecta.append([px+side*R*rng.random(), H0-.2,
+                                   side*(2.+rng.random()*6.), -(6.+rng.random()*10.),
+                                   1.2+rng.random()*.6])
+                if vy <= 0:
+                    vy, state = 0., 1
+        for e in ejecta:
+            if e[4] <= 0:
+                continue
+            e[3] += g*dt
+            e[0] += e[2]*dt
+            e[1] += e[3]*dt
+            e[4] -= dt
+            if e[3] > 0 and e[1] > bed_at(e[0]):
+                e[4] = 0.
+        ejecta = [e for e in ejecta if e[4] > 0][-80:]
+        py += vy*dt
+        if state == 0 and py > 18.5:  # rigid base under the finite granular bed
+            py, vy, state = 18.5, 0., 1
+    return {"mode": "terrain", "frames": frames, "fps": 31.25,
+            "bed": {"x0": x0, "x1": x1, "H0": H0, "bottom": 20.0, "ncol": ncol},
+            "params": {"speed": speed, "strength": strength, "seed": seed}}
+
+
 MODELS = {"compression": compression, "torsion": torsion, "thermal": thermal,
-          "combustion": combustion, "blast": blast, "penetration": penetration}
+          "combustion": combustion, "blast": blast, "penetration": penetration,
+          "terrain": terrain}
 
 
 def failure_playback(mode, **params):

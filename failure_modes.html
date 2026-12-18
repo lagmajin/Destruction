@@ -23,7 +23,7 @@ button{cursor:pointer}#run{width:100%;margin-top:20px;background:#bdff72;color:#
 <canvas id="layers" width="1000" height="150" aria-label="炭化と灰化の断面"></canvas>
 <p>薄茶は未変化、黒は炭化、灰色は灰化を示します。</p></div></div></section>
 <aside><h2>実験条件</h2><label for="mode">破壊の種類</label>
-<select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option><option value="blast">爆風・衝撃波</option><option value="penetration">貫通・穴あけ</option></select>
+<select id="mode"><option value="compression">圧縮破壊</option><option value="torsion">ねじり破壊</option><option value="thermal">熱衝撃破壊</option><option value="combustion">燃焼劣化</option><option value="blast">爆風・衝撃波</option><option value="penetration">貫通・穴あけ</option><option value="terrain">地盤・砂への着弾</option></select>
 <div id="options"></div><label id="stressOption" hidden>引張指標を表示<input id="stressView" type="checkbox"></label>
 <button id="run">実験開始</button><p id="status" role="status"></p></aside></div></main>
 <script>
@@ -41,7 +41,9 @@ const configs={
  blast:{text:'爆心からの衝撃波が板を通過する際の過圧を半径方向の力積として加えます。火災・燃焼とは別の、速い圧力波による破砕と飛散の近似です。',fields:[
   ['charge','爆風の強さ(当量)',.3,3,.1,1],['strength','材料の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]},
  penetration:{text:'高速の弾/刃が局所的に板を貫通し、穴・栓・剥離と残速を生む接触載荷です。爆風の面的過圧とは異なり、移動する接触子が通った跡を破断します。',fields:[
-  ['speed','衝突速度',8,42,1,24],['strength','材料の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]}
+  ['speed','衝突速度',8,42,1,24],['strength','材料の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]},
+ terrain:{text:'砂や土の地盤への着弾です。貫入抵抗で減速し、クレーター・リムと噴出粒子を描きます。弾道の近似で、実際の土質定数や流体は扱いません。',fields:[
+  ['speed','衝突速度',8,42,1,24],['strength','地盤の抵抗倍率',.5,2,.1,1],['seed','ばらつきシード',0,9999,1,7]]}
 };
 let data=null,index=0,playing=false,last=0,fields=[],request=0;
 function drawCurve(){const c=$('curve');c.hidden=!data||data.mode!=='compression';if(c.hidden)return;
@@ -105,6 +107,19 @@ function draw(){drawCurve();drawLayers();ctx.fillStyle='#0a121e';ctx.fillRect(0,
   ctx.beginPath();ctx.arc(cx,cy,Math.max(2,tr*s),0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#0a121e';ctx.lineWidth=2;ctx.stroke();
   stats='破断 '+f.broken.length+' / '+(ts===1?('貫通 残速 '+tv.toFixed(1)):ts===2?'停止':'貫入中 速度 '+tv.toFixed(1));
+ }else if(data.mode==='terrain'){
+  const bd=data.bed,s=26,ox=253,oy=56,P=([x,y])=>[ox+x*s,oy+y*s],surf=f.surface,n=surf.length,dx=(bd.x1-bd.x0)/(n-1);
+  ctx.beginPath();let [bx,by]=P([bd.x0,bd.bottom]);ctx.moveTo(bx,by);
+  for(let i=0;i<n;i++){const [px,py]=P([bd.x0+i*dx,surf[i]]);ctx.lineTo(px,py);}
+  let [ex,ey]=P([bd.x1,bd.bottom]);ctx.lineTo(ex,ey);ctx.closePath();
+  ctx.fillStyle='#22303f';ctx.fill();
+  ctx.strokeStyle='#546982';ctx.lineWidth=2;ctx.beginPath();
+  for(let i=0;i<n;i++){const [px,py]=P([bd.x0+i*dx,surf[i]]);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.stroke();
+  ctx.fillStyle='#bdff72';for(const e of f.ejecta){const [ex,ey]=P(e);ctx.fillRect(ex-1.5,ey-1.5,3,3);}
+  const [jx,jy,jr,jv,js]=f.projectile,[cx,cy]=P([jx,jy]);
+  ctx.fillStyle=js===1?'#8a97a5':'#9fd8ff';ctx.beginPath();ctx.arc(cx,cy,Math.max(2,jr*s),0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#0a121e';ctx.lineWidth=2;ctx.stroke();
+  stats='貫入深さ '+Math.max(0,jy-bd.H0).toFixed(1)+' / '+(js===1?'停止':'貫入中 速度 '+jv.toFixed(1));
  }else if(data.mode==='torsion'){
   const n=f.angles.length,broken=new Set(f.broken);
   function ring(i,j){const theta=j*Math.PI/6+f.angles[i],gap=f.broken.filter(b=>b<i).length*12,r=data.radii[i];
