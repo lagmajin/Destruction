@@ -53,7 +53,7 @@ def vessel_parameters(query):
 
 
 def settings(query):
-    raw = dict(parse_qsl(query, strict_parsing=True, max_num_fields=11))
+    raw = dict(parse_qsl(query, strict_parsing=True, max_num_fields=12))
     if raw.keys() - {
         "material",
         "x",
@@ -66,10 +66,19 @@ def settings(query):
         "secondary",
         "trial",
         "grain_angle",
+        "drag",
     }:
         raise ValueError("unknown setting")
     material = raw.pop("material", "glass")
+    drag_raw = raw.pop("drag", None)
     params = {key: int(value) for key, value in raw.items()}
+    try:
+        drag = 0.0 if drag_raw is None else float(drag_raw)
+    except (TypeError, ValueError):
+        raise ValueError("invalid drag")
+    if not 0.0 <= drag <= 2.0:
+        raise ValueError("drag outside 0-2")
+    params["drag"] = drag
     angle = params.get("grain_angle", 0)
     if not -90 <= angle <= 90 or (angle and (
         material != "wood" or any(params.get(k, 0) for k in ("stack", "gap", "trial"))
@@ -138,6 +147,7 @@ def settings(query):
         "gap": 0,
         "secondary": 1,
         "trial": 0,
+        "drag": 0.0,
     } | params
 
 

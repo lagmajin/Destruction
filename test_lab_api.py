@@ -1,3 +1,4 @@
+import gzip
 import json
 import sys
 import threading
@@ -37,6 +38,20 @@ class ApiTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     urlopen(self.base + path, timeout=5)
                 self.assertEqual(error.exception.code, 400)
+
+    def test_drag_parameter(self):
+        for bad in ("drag=3", "drag=-0.2", "drag=abc"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(self.base + "/api/run?material=glass&" + bad, timeout=30)
+                self.assertEqual(error.exception.code, 400)
+        with urlopen(self.base + "/api/run?material=glass&mass=36&seed=7&drag=0.5", timeout=120) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Content-Encoding"], "gzip")
+            data = json.loads(gzip.decompress(response.read()))
+        self.assertEqual(data["params"]["drag"], 0.5)
+        self.assertEqual(data["version"], 2)
+        self.assertTrue(data["frames"])
 
     def test_fatigue_response(self):
         with urlopen(self.base + "/api/fatigue?cycles=1&fatigue=1", timeout=5) as response:
