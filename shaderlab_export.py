@@ -2,7 +2,7 @@
 
 The first renderer only supports sphere/box/plane primitives, PBR materials,
 sun/point/ambient lights, atmosphere and height fog. Destruction 2D data is
-mapped onto thin axis-aligned boxes (plate thickness in Z) with Y-up world
+mapped onto axis-aligned boxes (thickness in Z) with Y-up world
 coordinates (Destruction y-down is negated), which is an approximation of
 the original shapes; see docs for the known limits.
 """
@@ -20,13 +20,13 @@ def _scene():
         "units": "meter",
         "up": [0, 1, 0],
         "camera": {
-            "position": [640.0, -560.0, -800.0],
-            "target": [640.0, -560.0, 0.0],
+            "position": [640.0, -540.0, -700.0],
+            "target": [640.0, -540.0, 0.0],
             "up": [0, 1, 0],
-            "focalLengthMm": 50.0,
+            "focalLengthMm": 45.0,
             "sensorHeightMm": 24.0,
             "fNumber": 2.8,
-            "focusDistance": 800.0,
+            "focusDistance": 700.0,
             "exposureEV100": 3.3,
             "exposureComp": 0.0,
             "shutterAngle": 180.0,
@@ -42,9 +42,9 @@ def _scene():
             "steps": 24,
         },
         "materials": {
-            "stone": {"albedo": [0.5, 0.5, 0.5], "metal": 0.0, "rough": 0.8,
+            "stone": {"albedo": [0.35, 0.38, 0.45], "metal": 0.0, "rough": 0.5,
                       "emission": [0, 0, 0], "emissionStrength": 0.0},
-            "ground": {"albedo": [0.2, 0.2, 0.2], "metal": 0.0, "rough": 0.9,
+            "ground": {"albedo": [0.15, 0.15, 0.17], "metal": 0.0, "rough": 0.95,
                        "emission": [0, 0, 0], "emissionStrength": 0.0},
         },
         "lights": [
@@ -66,14 +66,14 @@ def export_seismic(frame_index=0):
     table_y = blocks["tableY"]
     objects = [{"name": "table", "type": "box",
                  "center": [640.0, -table_y, 0.0],
-                 "size": [1280.0, 40.0, 0.2], "material": "ground"}]
+                 "size": [1280.0, 40.0, 1.0], "material": "ground"}]
     broken = set(frame["broken"])
     for i, (x, y) in enumerate(frame["positions"]):
         if i in broken:
             continue
         objects.append({"name": "block_%d" % i, "type": "box",
                         "center": [x, -y, 0.0],
-                        "size": [blocks["w"], blocks["h"], 0.2],
+                        "size": [blocks["w"], blocks["h"], 1.0],
                         "material": "stone"})
     scene["objects"] = objects
     return scene
