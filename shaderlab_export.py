@@ -73,6 +73,11 @@ def export_seismic(frame_index=0):
                         "size": [blocks["w"], blocks["h"], 1.0],
                         "material": "stone"})
     scene["objects"] = objects
+    block_xs = [o["center"][0] for o in objects if o["name"].startswith("block_")]
+    if block_xs:
+        cx = (min(block_xs) + max(block_xs)) / 2.0
+        scene["camera"]["position"][0] = cx
+        scene["camera"]["target"][0] = cx
     return scene
 
 
