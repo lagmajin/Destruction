@@ -73,11 +73,25 @@ def export_seismic(frame_index=0):
                         "size": [blocks["w"], blocks["h"], 1.0],
                         "material": "stone"})
     scene["objects"] = objects
-    block_xs = [o["center"][0] for o in objects if o["name"].startswith("block_")]
-    if block_xs:
-        cx = (min(block_xs) + max(block_xs)) / 2.0
-        scene["camera"]["position"][0] = cx
-        scene["camera"]["target"][0] = cx
+    xs, ys = [], []
+    for o in objects:
+        c = o["center"]
+        if "size" in o:
+            sx, sy = o["size"][0], o["size"][1]
+        else:
+            r = o["radius"]
+            sx = sy = r
+        xs += [c[0] - sx / 2.0, c[0] + sx / 2.0]
+        ys += [c[1] - sy / 2.0, c[1] + sy / 2.0]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    cx, cy = (xmin + xmax) / 2.0, (ymin + ymax) / 2.0
+    cam = scene["camera"]
+    tan_h = ((cam["sensorHeightMm"] * (900.0 / 560.0)) / 2.0) / cam["focalLengthMm"]
+    d = ((xmax - xmin) / 2.0) / tan_h * 1.2
+    cam["position"] = [cx, cy, -d]
+    cam["target"] = [cx, cy, 0.0]
+    cam["focusDistance"] = d
     return scene
 
 
