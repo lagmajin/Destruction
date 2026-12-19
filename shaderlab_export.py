@@ -20,13 +20,13 @@ def _scene():
         "units": "meter",
         "up": [0, 1, 0],
         "camera": {
-            "position": [640.0, -540.0, -700.0],
+            "position": [640.0, -540.0, -320.0],
             "target": [640.0, -540.0, 0.0],
             "up": [0, 1, 0],
             "focalLengthMm": 45.0,
             "sensorHeightMm": 24.0,
             "fNumber": 2.8,
-            "focusDistance": 700.0,
+            "focusDistance": 320.0,
             "exposureEV100": 3.3,
             "exposureComp": 0.0,
             "shutterAngle": 180.0,
@@ -44,8 +44,8 @@ def _scene():
         "materials": {
             "stone": {"albedo": [0.35, 0.38, 0.45], "metal": 0.0, "rough": 0.5,
                       "emission": [0, 0, 0], "emissionStrength": 0.0},
-            "ground": {"albedo": [0.15, 0.15, 0.17], "metal": 0.0, "rough": 0.95,
-                       "emission": [0, 0, 0], "emissionStrength": 0.0},
+            "table": {"albedo": [0.1, 0.1, 0.12], "metal": 0.0, "rough": 1.0,
+                      "emission": [0, 0, 0], "emissionStrength": 0.0},
         },
         "lights": [
             {"type": "sun", "direction": [-0.16, 0.10, 1.0], "color": [1.0, 1.0, 1.0],
@@ -66,7 +66,7 @@ def export_seismic(frame_index=0):
     table_y = blocks["tableY"]
     objects = [{"name": "table", "type": "box",
                  "center": [640.0, -table_y, 0.0],
-                 "size": [1280.0, 40.0, 1.0], "material": "ground"}]
+                 "size": [1280.0, 40.0, 1.0], "material": "table"}]
     broken = set(frame["broken"])
     for i, (x, y) in enumerate(frame["positions"]):
         if i in broken:
