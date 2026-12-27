@@ -13,6 +13,8 @@ import sys
 
 import seismic_sim
 
+SCALE = 0.01  # Destruction pixels -> ShaderLab meters (the generic renderer is meter-scaled)
+
 
 def _scene():
     return {
@@ -64,13 +66,14 @@ def export_seismic(frame_index=0):
     blocks = sim["blocks"]
     scene = _scene()
     table_y = blocks["tableY"]
+    s = SCALE
     objects = [{"name": "table", "type": "box",
-                 "center": [640.0, -table_y, 0.0],
-                 "size": [1280.0, 40.0, 1.0], "material": "table"}]
+                 "center": [640.0 * s, -table_y * s, 0.0],
+                 "size": [1280.0 * s, 40.0 * s, 1.0 * s], "material": "table"}]
     for i, (x, y) in enumerate(frame["positions"]):
         objects.append({"name": "block_%d" % i, "type": "box",
-                        "center": [x, -y, 0.0],
-                        "size": [blocks["w"], blocks["h"], 1.0],
+                        "center": [x * s, -y * s, 0.0],
+                        "size": [blocks["w"] * s, blocks["h"] * s, 1.0 * s],
                         "material": "stone"})
     scene["objects"] = objects
     xs, ys = [], []

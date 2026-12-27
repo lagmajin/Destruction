@@ -35,11 +35,12 @@ class ShaderlabExportTests(unittest.TestCase):
 
     def test_object_geometry(self):
         scene = shaderlab_export.export_seismic()
+        s = shaderlab_export.SCALE
         table = scene["objects"][0]
-        self.assertEqual(table["size"], [1280.0, 40.0, 1.0])
+        self.assertEqual(table["size"], [1280.0 * s, 40.0 * s, 1.0 * s])
         self.assertEqual(table["material"], "table")
         block = scene["objects"][1]
-        self.assertEqual(block["size"], [seismic_sim.BLOCK_W, seismic_sim.BLOCK_H, 1.0])
+        self.assertEqual(block["size"], [seismic_sim.BLOCK_W * s, seismic_sim.BLOCK_H * s, 1.0 * s])
         self.assertEqual(block["material"], "stone")
 
     def test_last_frame_still_exports_all_blocks(self):
